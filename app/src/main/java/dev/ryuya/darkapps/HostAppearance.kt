@@ -94,7 +94,7 @@ class HostAppearance(context: Context, app: SupportedApp) {
     private fun applyTheme(themed: Context) {
         if (webAppearance) {
             // WebView reads the theme's isLightTheme attribute when it sets up the page.
-            themed.theme.applyStyle(android.R.style.ThemeOverlay_Material_Dark, true)
+            themed.theme.applyStyle(android.R.style.Theme_Material_NoActionBar, true)
             return
         }
         val theme =

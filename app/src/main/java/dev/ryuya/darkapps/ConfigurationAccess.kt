@@ -9,17 +9,19 @@ import kotlin.jvm.JvmStatic
 object ConfigurationAccess {
     @JvmStatic
     fun grant(context: Context) {
-        for (app in SupportedApp.entries) {
-            try {
-                context.getPackageManager().getApplicationInfo(app.packageName, 0)
-                context.grantUriPermission(
-                    app.packageName,
-                    app.uri(),
-                    Intent.FLAG_GRANT_READ_URI_PERMISSION,
-                )
-            } catch (unavailable: NameNotFoundException) {
-                // One supported app may be absent while the others remain available.
-            } catch (unavailable: SecurityException) {}
-        }
+        for (app in SupportedApp.entries) grant(context, app)
+    }
+
+    fun grant(context: Context, app: SupportedApp) {
+        try {
+            context.packageManager.getApplicationInfo(app.packageName, 0)
+            context.grantUriPermission(
+                app.packageName,
+                app.uri(),
+                Intent.FLAG_GRANT_READ_URI_PERMISSION,
+            )
+        } catch (unavailable: NameNotFoundException) {
+            // One supported app may be absent while the others remain available.
+        } catch (unavailable: SecurityException) {}
     }
 }
