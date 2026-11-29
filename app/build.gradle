@@ -11,8 +11,8 @@ android {
         applicationId 'dev.ryuya.darkapps'
         minSdk 37
         targetSdk 37
-        versionCode 24
-        versionName '0.4.11'
+        versionCode 25
+        versionName '0.4.12'
     }
     buildFeatures {
         buildConfig true

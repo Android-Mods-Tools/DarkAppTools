@@ -17,6 +17,9 @@ internal object SesameWebAppearance {
     private const val EMPTY_ICON = "#root .MuiBox-root > svg[width='96'][height='96']"
     private const val VISION_EMPTY = "$EMPTY_ICON:has(> path[d^='M12,20.2c-0.1,0-0.3-0.1'])"
     private const val CONTACTS_EMPTY = "$EMPTY_ICON:has(> path[d^='M18.8,19.8L18.8,19.3155'])"
+    private const val BLE_POWER_SLIDER = ".MuiSlider-root input[type='range'][min='-4'][max='20'][step='1']"
+    private const val BLE_POWER_CARD = ".MuiBox-root:empty:first-child + .MuiBox-root $BLE_POWER_SLIDER"
+    private const val DEVICE_EXTRAS = "#root .MuiBox-root:has(> $BLE_POWER_CARD)"
 
     private val palette = """
         $BAR {
@@ -40,6 +43,10 @@ internal object SesameWebAppearance {
         $CONTACTS_EMPTY {
           color-scheme: only dark;
           color: #a8b5bb !important;
+        }
+        $DEVICE_EXTRAS > .MuiBox-root:empty:first-child,
+        $DEVICE_EXTRAS > .MuiBox-root:nth-child(2) + .MuiBox-root:empty {
+          height: 16px !important;
         }
     """.trimIndent()
 
