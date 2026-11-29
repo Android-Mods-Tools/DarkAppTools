@@ -214,22 +214,35 @@ class MainActivity : AppCompatActivity() {
         section!!.previewBody!!.removeAllViews()
         val title =
             text(
-                if (app == SupportedApp.POVO) R.string.povo_preview_name else R.string.preview_name,
+                when (app) {
+                    SupportedApp.SESAME -> R.string.preview_name
+                    SupportedApp.POVO -> R.string.povo_preview_name
+                    SupportedApp.UGREEN -> R.string.ugreen_preview_name
+                },
                 true,
             )
         title.setTextColor(if (dark) DarkPalette.TEXT else -0xe8dcd9)
         section!!.previewBody!!.addView(title)
         val subtitle =
             text(
-                if (app == SupportedApp.POVO) R.string.povo_preview_detail
-                else R.string.preview_detail,
+                when (app) {
+                    SupportedApp.SESAME -> R.string.preview_detail
+                    SupportedApp.POVO -> R.string.povo_preview_detail
+                    SupportedApp.UGREEN -> R.string.ugreen_preview_detail
+                },
                 false,
             )
         subtitle.setTextColor(if (dark) DarkPalette.SECONDARY else -0xa0938e)
         subtitle.setPadding(0, dp(8), 0, dp(16))
         section!!.previewBody!!.addView(subtitle)
         val line = View(this)
-        line.setBackgroundColor(if (app == SupportedApp.POVO) -0x1a00 else -0xd7514f)
+        line.setBackgroundColor(
+            when (app) {
+                SupportedApp.SESAME -> -0xd7514f
+                SupportedApp.POVO -> -0x1a00
+                SupportedApp.UGREEN -> 0xff49c98d.toInt()
+            },
+        )
         section!!
             .previewBody!!
             .addView(line, android.widget.LinearLayout.LayoutParams(dp(36), dp(4)))

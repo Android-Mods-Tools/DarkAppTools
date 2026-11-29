@@ -32,7 +32,11 @@ class DeviceArtwork(app: SupportedApp?) {
 
     init {
         povo = app == SupportedApp.POVO
-        names = (if (povo) DeviceArtwork.POVO_NAMES else DeviceArtwork.SESAME_NAMES)!!
+        names = when (app) {
+            SupportedApp.POVO -> POVO_NAMES!!
+            SupportedApp.SESAME -> SESAME_NAMES!!
+            else -> mutableSetOf()
+        }
     }
 
     @Synchronized

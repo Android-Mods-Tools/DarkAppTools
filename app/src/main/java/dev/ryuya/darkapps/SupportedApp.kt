@@ -23,7 +23,15 @@ enum class SupportedApp(
         "co.candyhouse.app.",
         R.string.sesame_title,
     ),
-    POVO("com.kddi.kdla.jp", "povo", 864, "1.71.0-JP", "com.circles.", R.string.povo_title);
+    POVO("com.kddi.kdla.jp", "povo", 864, "1.71.0-JP", "com.circles.", R.string.povo_title),
+    UGREEN(
+        "com.ugreen.aiot.connect",
+        "ugreen",
+        69,
+        "1.6.0.6",
+        "com.ugreen.",
+        R.string.ugreen_title,
+    );
 
     @JvmField val packageName: String
     @JvmField val key: String

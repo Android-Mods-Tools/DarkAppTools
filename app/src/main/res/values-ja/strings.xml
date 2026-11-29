@@ -47,6 +47,9 @@
     <string name="github">GitHubでソースを見る</string>
     <string name="language">言語</string>
     <string name="sesame_title">セサミ</string>
+    <string name="ugreen_title">UgreenConnect</string>
+    <string name="ugreen_preview_name">デバイス</string>
+    <string name="ugreen_preview_detail">接続状態・ポート出力</string>
     <string name="povo_title">povo</string>
     <string name="povo_preview_name">データ残量</string>
     <string name="povo_preview_detail">1.00 GB · プレビュー</string>

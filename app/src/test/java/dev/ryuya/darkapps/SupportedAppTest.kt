@@ -8,6 +8,7 @@ class SupportedAppTest {
     fun unknownPackageCannotEnterTheModule() {
         assertNull(SupportedApp.find("com.android.settings"))
         assertEquals(SupportedApp.POVO, SupportedApp.find("com.kddi.kdla.jp"))
+        assertEquals(SupportedApp.UGREEN, SupportedApp.find("com.ugreen.aiot.connect"))
     }
 
     @Test
@@ -29,6 +30,9 @@ class SupportedAppTest {
 
     @Test
     fun unknownUpdatesKeepTheOriginalAppearance() {
+        assertTrue(SupportedApp.UGREEN.accepts(69, "1.6.0.6"))
+        assertFalse(SupportedApp.UGREEN.accepts(70, "1.6.0.6"))
+        assertFalse(SupportedApp.UGREEN.accepts(69, "1.6.0.7"))
         assertFalse(SupportedApp.POVO.accepts(865, "1.71.0-JP"))
         assertFalse(SupportedApp.POVO.accepts(864, "1.72.0-JP"))
     }

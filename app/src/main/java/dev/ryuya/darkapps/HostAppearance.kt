@@ -29,6 +29,7 @@ class HostAppearance(
     @JvmField val icons: NeutralIcons = NeutralIcons()
     @JvmField val nativeViews: NativeAppearance
     @JvmField val artwork: DeviceArtwork
+    internal val ugreen = if (app == SupportedApp.UGREEN) UgreenAppearance() else null
     private val watched = WeakHashMap<View, OnGlobalLayoutListener>()
     @Volatile private var dark: Boolean = false
     private var failures: Int = 0
@@ -39,8 +40,9 @@ class HostAppearance(
     init {
         this.app = app
         if (app == SupportedApp.POVO) icons.foreground(DarkPalette.ICON)
-        nativeViews = NativeAppearance(icons, app) { view ->
+        nativeViews = NativeAppearance(icons, app, ugreen?.let { it::styleCard }) { view ->
             if (webAppearance) observeSesameWebView(view)
+            ugreen?.feedbackAttached(view)
         }
         artwork = DeviceArtwork(app)
         this.context =
@@ -123,6 +125,21 @@ class HostAppearance(
         }
     }
 
+    fun activityCreated(activity: Activity) {
+        if (ugreen != null &&
+            activity.javaClass.compatibleName() == "com.ugreen.iot.connect.ui.SplashActivity"
+        ) {
+            if (dark) {
+                // The host applies its post-splash theme during onCreate.
+                activity.window.setBackgroundDrawable(ColorDrawable(DarkPalette.BACKGROUND))
+                activity.findViewById<View>(android.R.id.content)?.setBackgroundColor(DarkPalette.BACKGROUND)
+            }
+            val useDarkSplash = dark
+            activity.window.decorView.post { ugreen.syncSplashTheme(activity, useDarkSplash) }
+        }
+        window(activity.window)
+    }
+
     fun window(window: Window?) {
         if (!dark || window == null) return
         window.setStatusBarColor(DarkPalette.BACKGROUND)
@@ -155,6 +172,7 @@ class HostAppearance(
 
     internal fun retire() {
         dark = false
+        ugreen?.removeFeedbackStyles()
         for ((root, listener) in watched) {
             val tree = root.viewTreeObserver
             if (tree.isAlive) tree.removeOnGlobalLayoutListener(listener)

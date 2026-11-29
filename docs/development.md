@@ -3,10 +3,11 @@
 ## 構成
 
 - インストールID・Java名前空間: `dev.ryuya.darkapps`。設定authorityは`${applicationId}.config`から生成し、実行時もBuildConfig.APPLICATION_IDを参照。
-- 対象: `co.candyhouse.sesame2` と `com.kddi.kdla.jp` のメインプロセスのみ
+- 対象: `co.candyhouse.sesame2`、`com.kddi.kdla.jp`、`com.ugreen.aiot.connect` のメインプロセス
 - セサミ: versionName `3.0.266` / versionCode `906`（ネイティブ画面）と `951`（WebView版）
 - povo: versionName `1.71.0-JP` / versionCode `864`
-- compile / target SDK 37、min SDK 36、libxposed API 102
+- UgreenConnect: versionName `1.6.0.6` / versionCode `69`
+- compile SDK 37.2、target / min SDK 37、libxposed API 102
 
 Application.attachの後に公開ContentProviderから配色設定だけを読みます。元のセサミは拡張アプリをqueriesに宣言していないため、設定画面の起動・端末起動・更新時にセサミへURI読み取り権限を付与し、providerの可視性を確保します。対象UIDを確認した明示的なブロードキャスト要求でも権限を再付与できます。Activity生成前に、対象APK内のAppCompatダークオーバーレイとAndroidのダークオーバーレイを重ねます。コンテンツ、入力、クリックリスナー、レイアウト寸法は変更しません。
 
@@ -104,3 +105,12 @@ versionCode `951`では、ダーク設定を確認してAndroidのダークテ�
 ## ホストを維持したフック更新
 
 対応版を対象アプリが読み込んだ状態で新しいAPKへ上書きすると、libxposed API 102で配色フックを再登録します。古いレイアウト監視を解除し、既に表示されているルートビューに新しい監視を登録します。対象アプリの起動時にしか適用できないテーマ変更は、通常の起動時に反映します。
+
+
+## UgreenConnectの表示と実機確認
+
+デバイス一覧のネイティブビュー、Composeのマイページ、React Nativeのポート出力画面を、それぞれの配色設定に合わせて調整します。マイページから開く画面のカードは、確認済みの半透明白の塗りを暗くし、純正の角丸と枠線を維持します。フィードバックのWebViewでは未入力時の送信ボタンとプレースホルダーのコントラストを調整します。既に開いているWebViewもホット更新で再接続し、旧世代のスタイルを解除します。
+
+Androidの起動画面はアプリのウィンドウより先に描画されます。対象アプリの起動時にAndroidの起動画面テーマを同期し、次回から反映します。ライト設定または表示変更OFFで純正の起動画面に戻します。
+
+1.6.0.6（69）のGalaxy実機で、デバイス一覧、充電器のポート出力、マイページ、言語設定、システム権限管理、個人情報保護と配下の文書、フィードバック、「について」、プロフィールを確認しました。ダーク設定で白い起動画面が出ないことと、ライト設定で元の配色に戻ることを録画で確認しました。0.4.19へのホット更新はUgreenConnectの同じプロセスで反映しました。

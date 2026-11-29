@@ -35,6 +35,7 @@ import io.github.libxposed.api.XposedModule
 import io.github.libxposed.api.XposedModuleInterface.HotReloadedParam
 import io.github.libxposed.api.XposedModuleInterface.HotReloadingParam
 import io.github.libxposed.api.XposedModuleInterface.PackageReadyParam
+import java.lang.reflect.Executable
 import java.lang.reflect.Method
 import java.util.Collections
 import java.util.WeakHashMap
@@ -135,7 +136,7 @@ class HookEntry : XposedModule() {
                     if (appearance == null) initialize(activity!!)
                     if (appearance != null) appearance!!.prepare(activity!!)
                     val result = chain!!.proceed()
-                    if (appearance != null) appearance!!.window(activity!!.getWindow())
+                    appearance?.activityCreated(activity!!)
                     result
                 },
             )
@@ -180,13 +181,11 @@ class HookEntry : XposedModule() {
                 Hooker { chain: Chain? ->
                     val result: Drawable? = chain!!.proceed() as Drawable?
                     if (appearance == null || !appearance!!.dark()) return@Hooker result
-                    appearance!!
-                        .icons
-                        .map(
-                            chain!!.getThisObject() as Resources,
-                            chain!!.getArg(0) as Int,
-                            result,
-                        )
+                    val resources = chain.getThisObject() as Resources
+                    val id = chain.getArg(0) as Int
+                    val host = appearance!!
+                    val drawable = host.ugreen?.drawable(resources, id, result) ?: result
+                    host.icons.map(resources, id, drawable)
                 },
             )
             installDrawableHook()
@@ -295,8 +294,10 @@ class HookEntry : XposedModule() {
                     if (appearance == null || !appearance!!.dark()) return@Hooker result
                     val resources: Resources? = chain!!.getArg(0) as Resources?
                     val id: Int = chain!!.getArg(2) as Int
-                    result = appearance!!.artwork.map(resources!!, id, result)
-                    appearance!!.icons.map(resources!!, id, result)
+                    val host = appearance!!
+                    result = host.artwork.map(resources!!, id, result)
+                    result = host.ugreen?.drawable(resources, id, result) ?: result
+                    host.icons.map(resources, id, result)
                 },
             )
         } catch (unavailable: ReflectiveOperationException) {
@@ -325,8 +326,17 @@ class HookEntry : XposedModule() {
         if (retired || appearance != null || app!!.packageName != context.getPackageName()) return
         try {
             appearance = HostAppearance(context, app!!, ::observeSesameWebView)
-            if (app == SupportedApp.POVO && appearance!!.dark())
-                installListBinding(context.getClassLoader())
+            if (appearance!!.dark()) {
+                if (app == SupportedApp.POVO) installListBinding(context.classLoader)
+                appearance!!.ugreen?.let { ugreen ->
+                    val report: (String) -> Unit = { component ->
+                        log(5, "DarkAppTools", "UGREEN appearance unavailable: " + component)
+                    }
+                    ugreen.installReactHooks(context.classLoader, ::intercept, report)
+                    ugreen.installProfileHooks(context, ::intercept, report)
+                    ugreen.installAccountHooks(context.classLoader, ::intercept, report)
+                }
+            }
         } catch (unavailable: Exception) {
             val request =
                 Intent()
@@ -414,7 +424,7 @@ class HookEntry : XposedModule() {
         }
     }
 
-    private fun intercept(method: Method?, hooker: Hooker?) {
+    private fun intercept(method: Executable?, hooker: Hooker?) {
         handles += hook(method!!).setId("dark-app-tools").setExceptionMode(ExceptionMode.PROTECTIVE)
             .intercept { chain -> if (retired) chain.proceed() else hooker!!.intercept(chain) }
     }

@@ -4,7 +4,7 @@ Installation requires Android 17 (API 37) or later.
 
 [日本語](README.md) · English
 
-A Vector module that adds dark appearance to Sesame and povo, with separate theme choices for each app.
+A Vector module that adds dark appearance to Sesame, povo, and UgreenConnect, with separate theme choices for each app.
 
 ## Automatic startup after boot
 
@@ -23,6 +23,7 @@ Hook initialization that needs settings or cached discovery results waits for th
 - Apply dark colors to Sesame's search field and its surrounding area.
 - Give povo's profile an opaque dark background, distinguishable item surfaces, white arrows, and readable address/payment edit-pencil icons.
 - Recolor newly visible povo notification rows before they are displayed while scrolling.
+- Apply dark colors to the UgreenConnect device list, charger port output, and the language, permissions, privacy, feedback, and account screens under My Page.
 - Dark web content, Japanese/English UI, light/dark settings, and a license list.
 - Per-target crash protection.
 
@@ -36,19 +37,22 @@ Android 17 and Vector API 102 are required. Changes apply only to verified targe
 | --- | --- |
 | Sesame | 3.0.266 |
 | povo | 1.71.0-JP |
+| UgreenConnect | 1.6.0.6 (69) |
 
-Unverified versions retain their original appearance. Physical-device validation on Android 17 covered both home screens, povo's topping list and profile, scrolling its notification list, and restoring original colors when disabled. Web appearance also depends on Android System WebView and the page itself.
+Unverified versions retain their original appearance. Physical-device validation on Android 17 covered the Sesame and povo home screens, povo's topping list and profile, scrolling its notification list, and restoring original colors when disabled. The same device test covered the UgreenConnect device list, account page, and charger port output. Web appearance also depends on Android System WebView and the page itself.
 
 ## Installation and updates
 
 1. Install the signed release APK from [Releases](https://github.com/OneUI-Mods/DarkAppTools/releases).
-2. Enable Dark App Tools in Vector and confirm that Sesame and povo appear as targets.
+2. Enable Dark App Tools in Vector and add the apps that you want to theme to its scope.
 3. Select a theme from each target's tab in Dark App Tools.
 4. Force-stop the target through App info and reopen it. A device or SystemUI restart is not required.
 
 Ordinary updates do not require toggling the module off and on. Force-stop and reopen the target after changing its settings or the device theme as well.
 
 Select OFF or **Original light appearance** and reopen the target to restore its original colors. If crash protection stops a target, reset protection from that app's tab.
+
+To update the UgreenConnect starting screen after changing its theme, open the app once. The new starting screen takes effect on the next launch. Before removing UgreenConnect from Vector’s scope, turn off its appearance change in Dark App Tools and open the app once to restore its original starting screen.
 
 ## Migration from 0.2.x / Sesame UI Tools
 

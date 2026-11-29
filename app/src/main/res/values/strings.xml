@@ -47,6 +47,9 @@
     <string name="github">Source on GitHub</string>
     <string name="language">Language</string>
     <string name="sesame_title">Sesame</string>
+    <string name="ugreen_title">UgreenConnect</string>
+    <string name="ugreen_preview_name">Devices</string>
+    <string name="ugreen_preview_detail">Connection and port output</string>
     <string name="povo_title">povo</string>
     <string name="povo_preview_name">Data remaining</string>
     <string name="povo_preview_detail">1.00 GB · Preview</string>

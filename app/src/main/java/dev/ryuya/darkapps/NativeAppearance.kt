@@ -22,6 +22,7 @@ import java.util.WeakHashMap
 class NativeAppearance(
     icons: NeutralIcons,
     app: SupportedApp?,
+    private val onSurfaceDrawable: ((Drawable) -> Unit)?,
     private val onWebView: (WebView) -> Unit,
 ) {
     private val detached: MutableSet<Drawable?>? =
@@ -30,6 +31,7 @@ class NativeAppearance(
         Collections.newSetFromMap<Drawable?>(IdentityHashMap<Drawable?, Boolean?>())
     private val povo: PovoAppearance?
     private val sesame: SesameAppearance?
+    private val ugreen = app == SupportedApp.UGREEN
     private var applying: Boolean = false
     private val icons: NeutralIcons
 
@@ -82,7 +84,11 @@ class NativeAppearance(
         if (view is TextView) {
             for (icon in view.getCompoundDrawables()) icons.contrast(icon, brightAccent)
             var old = view.getTextColors()
-            var mapped: ColorStateList? = if (brightAccent) old else ColorLists.map(old, true)
+            var mapped: ColorStateList? = when {
+                brightAccent -> old
+                ugreen -> ColorLists.ugreenForeground(old)
+                else -> ColorLists.map(old, true)
+            }
             if (mapped !== old) view.setTextColor(mapped)
             old = view.getHintTextColors()
             mapped = if (brightAccent) old else ColorLists.map(old, true)
@@ -135,6 +141,7 @@ class NativeAppearance(
     private fun background(drawable: Drawable?) {
         if (drawable == null || !visited!!.add(drawable)) return
         if (detached!!.add(drawable)) drawable.mutate()
+        onSurfaceDrawable?.invoke(drawable)
         if (povo != null) povo.shape(drawable)
         if (drawable is ColorDrawable) {
             val mapped = DarkPalette.background(drawable.getColor())

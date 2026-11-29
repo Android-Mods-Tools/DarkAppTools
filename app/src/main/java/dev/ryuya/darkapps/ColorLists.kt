@@ -9,6 +9,7 @@ import kotlin.jvm.Synchronized
 /* Parcel round-trip retains every original state specification, including custom app states. */
 object ColorLists {
     private val foregroundCache: MutableMap<ColorStateList?, ColorStateList?>? = ColorLists.cache()
+    private val ugreenForegroundCache = ColorLists.cache()
     private val backgroundCache: MutableMap<ColorStateList?, ColorStateList?>? = ColorLists.cache()
 
     @JvmStatic
@@ -33,6 +34,9 @@ object ColorLists {
         )
     }
 
+    fun ugreenForeground(original: ColorStateList?): ColorStateList? =
+        map(original, Role.UGREEN_FOREGROUND)
+
     @JvmStatic
     fun card(original: ColorStateList?): ColorStateList? {
         return ColorLists.map(original, ColorLists.Role.CARD)
@@ -47,6 +51,10 @@ object ColorLists {
     private fun color(original: Int, role: ColorLists.Role): Int {
         return when (role) {
             ColorLists.Role.FOREGROUND -> DarkPalette.foreground(original)
+            ColorLists.Role.UGREEN_FOREGROUND ->
+                if ((original and 0x00ffffff) == 0x009632)
+                    (original and 0xff000000.toInt()) or 0x70d490
+                else DarkPalette.foreground(original)
             ColorLists.Role.BACKGROUND -> DarkPalette.background(original)
             ColorLists.Role.CARD -> DarkPalette.card(original)
             ColorLists.Role.ICON -> DarkPalette.icon(original)
@@ -60,6 +68,7 @@ object ColorLists {
         val cache: MutableMap<ColorStateList?, ColorStateList?>? =
             when (role) {
                 ColorLists.Role.FOREGROUND -> ColorLists.foregroundCache
+                ColorLists.Role.UGREEN_FOREGROUND -> ColorLists.ugreenForegroundCache
                 ColorLists.Role.BACKGROUND -> ColorLists.backgroundCache
                 ColorLists.Role.CARD -> ColorLists.cardCache
                 ColorLists.Role.ICON -> ColorLists.iconCache
@@ -100,6 +109,7 @@ object ColorLists {
 
     private enum class Role {
         FOREGROUND,
+        UGREEN_FOREGROUND,
         BACKGROUND,
         CARD,
         ICON,
