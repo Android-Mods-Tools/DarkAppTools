@@ -66,7 +66,7 @@ class HookEntry : XposedModule() {
             if (Application.getProcessName() != host.app.packageName) return@handOff false
             param.setSavedInstanceState(arrayOf(host.context, host.exportRoots()))
             retired = true
-            sesameWebViews.toList().forEach(SesameTabAppearance::remove)
+            sesameWebViews.toList().forEach(SesameWebAppearance::remove)
             sesameWebViews.clear()
             host.retire()
             DexSymbols.detachObserver()
@@ -358,12 +358,12 @@ class HookEntry : XposedModule() {
             intercept(callback, Hooker { chain ->
                 val result = chain!!.proceed()
                 val web = chain.getArg(0) as? WebView
-                if (web != null && web in sesameWebViews) SesameTabAppearance.apply(web)
+                if (web != null && web in sesameWebViews) SesameWebAppearance.apply(web)
                 result
             })
         }
         // This also covers WebViews already showing a page when the module is hot-reloaded.
-        SesameTabAppearance.apply(view)
+        SesameWebAppearance.apply(view)
     }
 
     private fun installListBinding(loader: ClassLoader?) {
