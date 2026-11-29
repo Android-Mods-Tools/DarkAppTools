@@ -86,16 +86,22 @@ class HookEntry : XposedModule() {
             app = supported
             whenAppearancePrepared(host) {
                 if (!installHooks(initial = false)) return@whenAppearancePrepared
-                initializePrepared(host)
-                val ready = appearance
-                if (ready == null) {
-                    removeHooks()
-                    return@whenAppearancePrepared
+                fun reattach(retries: Int) {
+                    if (retired) return
+                    initializePrepared(host)
+                    val ready = appearance
+                    if (ready == null) {
+                        // The package replacement can briefly revoke the settings URI grant.
+                        if (retries > 0) main.postDelayed({ reattach(retries - 1) }, 350L)
+                        else removeHooks()
+                        return
+                    }
+                    ready.restoreRoots(roots)
+                    previous.forEach { it.unhook() }
+                    log(4, "DarkAppTools", "ONEUI_MODS_HOT_RELOAD package=${BuildConfig.APPLICATION_ID} " +
+                        "version=${BuildConfig.VERSION_CODE} pid=${Process.myPid()}")
                 }
-                ready.restoreRoots(roots)
-                previous.forEach { it.unhook() }
-                log(4, "DarkAppTools", "ONEUI_MODS_HOT_RELOAD package=${BuildConfig.APPLICATION_ID} " +
-                    "version=${BuildConfig.VERSION_CODE} pid=${Process.myPid()}")
+                reattach(3)
             }
         }
     }

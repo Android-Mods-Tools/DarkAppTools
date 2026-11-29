@@ -21,20 +21,16 @@ internal object SesameTabAppearance {
           border-color: #657078 !important;
         }
         $BAR > $INDICATOR {
-          background-color: #34535b !important;
-          box-shadow: inset 0 0 0 1.5px #7ddcde !important;
+          background-color: #2a383c !important;
         }
         $TABS {
           color: #d0dbe0 !important;
         }
         $TABS.Mui-selected {
-          color: #a0fbf2 !important;
+          color: #7ce0dc !important;
         }
         $TABS $LABEL {
           color: inherit !important;
-        }
-        $TABS.Mui-selected $LABEL {
-          font-weight: 700 !important;
         }
     """.trimIndent()
 
@@ -60,7 +56,7 @@ internal object SesameTabAppearance {
 
     private fun evaluate(view: WebView, script: String) {
         val url = view.url?.let(Uri::parse) ?: return
-        if (url.scheme == "https" && url.host == "biz.candyhouse.co" && url.port in listOf(-1, 443)) {
+        if (url.scheme == "https" && url.host == "biz.candyhouse.co" && (url.port == -1 || url.port == 443)) {
             view.evaluateJavascript(script, null)
         }
     }
