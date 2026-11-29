@@ -9,6 +9,7 @@ import android.view.View
 import android.view.ViewTreeObserver.OnGlobalLayoutListener
 import android.view.Window
 import android.view.WindowInsetsController
+import android.webkit.WebView
 import dev.ryuya.darkapps.compat.compatibleName
 import java.lang.ref.WeakReference
 import java.util.WeakHashMap
@@ -28,6 +29,7 @@ class HostAppearance(context: Context, app: SupportedApp) {
     @Volatile private var dark: Boolean = false
     private var failures: Int = 0
     private var version: String? = null
+    private var webAppearance = false
     private var guard: CrashGuard? = null
 
     init {
@@ -44,6 +46,7 @@ class HostAppearance(context: Context, app: SupportedApp) {
     private fun initializeAppearance(context: Context, app: SupportedApp) {
         val packageInfo = context.getPackageManager().getPackageInfo(app.packageName, 0)
         version = packageInfo.versionName
+        webAppearance = app.usesWebAppearance(packageInfo.longVersionCode, version)
         var enabled: Boolean = false
         var mode = ThemeChoice.SYSTEM
         var reset: Long = 0
@@ -89,6 +92,11 @@ class HostAppearance(context: Context, app: SupportedApp) {
     }
 
     private fun applyTheme(themed: Context) {
+        if (webAppearance) {
+            // WebView reads the theme's isLightTheme attribute when it sets up the page.
+            themed.theme.applyStyle(android.R.style.ThemeOverlay_Material_Dark, true)
+            return
+        }
         val theme =
             themed
                 .getResources()
@@ -100,6 +108,13 @@ class HostAppearance(context: Context, app: SupportedApp) {
         }
         themed.getTheme().applyStyle(android.R.style.Theme_Material_NoActionBar, true)
         themed.getTheme().applyStyle(theme, true)
+    }
+
+    fun prepareWebNavigation(view: WebView) {
+        if (webAppearance && dark) {
+            applyTheme(view.context)
+            style(view)
+        }
     }
 
     fun window(window: Window?) {

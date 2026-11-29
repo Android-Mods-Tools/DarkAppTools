@@ -19,6 +19,7 @@ import android.os.Looper
 import android.os.Process
 import android.util.TypedValue
 import android.view.View
+import android.webkit.WebView
 import android.widget.ImageView
 import android.widget.TextView
 import dev.ryuya.darkapps.compat.DexSymbols
@@ -138,6 +139,15 @@ class HookEntry : XposedModule() {
                     result
                 },
             )
+            if (app == SupportedApp.SESAME) {
+                intercept(
+                    WebView::class.java.compatibleDeclaredMethod("loadUrl", String::class.java),
+                    Hooker { chain ->
+                        appearance?.prepareWebNavigation(chain!!.getThisObject() as WebView)
+                        chain!!.proceed()
+                    },
+                )
+            }
             intercept(
                 Dialog::class.java.compatibleDeclaredMethod("show"),
                 Hooker { chain: Chain? ->

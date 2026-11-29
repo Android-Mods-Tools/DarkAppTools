@@ -4,7 +4,7 @@
 
 - インストールID・Java名前空間: `dev.ryuya.darkapps`。設定authorityは`${applicationId}.config`から生成し、実行時もBuildConfig.APPLICATION_IDを参照。
 - 対象: `co.candyhouse.sesame2` と `com.kddi.kdla.jp` のメインプロセスのみ
-- セサミ: versionName `3.0.266` / versionCode `906`
+- セサミ: versionName `3.0.266` / versionCode `906`（ネイティブ画面）と `951`（WebView版）
 - povo: versionName `1.71.0-JP` / versionCode `864`
 - compile / target SDK 37、min SDK 36、libxposed API 102
 
@@ -82,6 +82,10 @@ Android 17 / povo 1.71.0-JPで、プロフィール上部・住所・支払い�
 Pythonの試験で、設定の往復、元の既定値、実行状態の除外、破損した値・重複キーの拒否を確認します。アプリ内へroot実行や移行専用Activityを追加していません。
 
 Android 17実機で旧版・新版の署名照合、設定と言語のバックアップ・移行結果の照合に成功しました。Vectorでは旧IDを無効化し新IDを有効化しました。初回は新モジュールがまだ対象へ読み込まれていなかったため、設定の移行成功だけで旧版を消さず、有効化と実際の新IDの読み込みを確認してから進めました。両対象アプリが新authorityへ実行状態を報告し、ダーク表示を適用することを確認した後に旧パッケージを削除しました。ランチャーには新パッケージのActivityだけが残っています。端末・SystemUIの再起動は行っていません。
+
+## セサミのWebView版
+
+versionCode `951`では、ダーク設定を確認してAndroidのダークテーマを適用し、WebViewのページ読み込み前に標準の暗色化を有効にします。テーマを持つページは `prefers-color-scheme` に従い、それ以外はWebViewの暗色化に従います。
 
 ## セサミの検索ヘッダー
 

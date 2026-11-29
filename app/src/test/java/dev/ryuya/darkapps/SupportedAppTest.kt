@@ -18,6 +18,16 @@ class SupportedAppTest {
     }
 
     @Test
+    fun reviewedSesameWebBuildUsesItsOwnAppearance() {
+        assertTrue(SupportedApp.SESAME.accepts(951, "3.0.266"))
+        assertTrue(SupportedApp.SESAME.usesWebAppearance(951, "3.0.266"))
+        assertFalse(SupportedApp.SESAME.usesWebAppearance(906, "3.0.266"))
+        assertFalse(SupportedApp.SESAME.accepts(952, "3.0.266"))
+        assertFalse(SupportedApp.SESAME.accepts(951, "3.0.267"))
+        assertFalse(SupportedApp.POVO.usesWebAppearance(951, "3.0.266"))
+    }
+
+    @Test
     fun unknownUpdatesKeepTheOriginalAppearance() {
         assertFalse(SupportedApp.POVO.accepts(865, "1.71.0-JP"))
         assertFalse(SupportedApp.POVO.accepts(864, "1.72.0-JP"))
