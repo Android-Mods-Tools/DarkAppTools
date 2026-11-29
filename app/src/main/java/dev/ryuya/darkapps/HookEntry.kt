@@ -36,6 +36,8 @@ import io.github.libxposed.api.XposedModuleInterface.HotReloadedParam
 import io.github.libxposed.api.XposedModuleInterface.HotReloadingParam
 import io.github.libxposed.api.XposedModuleInterface.PackageReadyParam
 import java.lang.reflect.Method
+import java.util.Collections
+import java.util.WeakHashMap
 import kotlin.math.log
 
 /* Presentation-only hooks, confined to each supported app’s main process. */
@@ -47,6 +49,8 @@ class HookEntry : XposedModule() {
     private var listBindingInstalled: Boolean = false
     private val main = Handler(Looper.getMainLooper())
     private val handles = ArrayList<HookHandle>()
+    private val sesameWebViews = Collections.newSetFromMap(WeakHashMap<WebView, Boolean>())
+    private val sesamePageCallbacks = mutableSetOf<Method>()
     @Volatile private var retired = false
 
     override fun onPackageReady(param: PackageReadyParam) {
@@ -62,6 +66,8 @@ class HookEntry : XposedModule() {
             if (Application.getProcessName() != host.app.packageName) return@handOff false
             param.setSavedInstanceState(arrayOf(host.context, host.exportRoots()))
             retired = true
+            sesameWebViews.toList().forEach(SesameTabAppearance::remove)
+            sesameWebViews.clear()
             host.retire()
             DexSymbols.detachObserver()
             true
@@ -312,7 +318,7 @@ class HookEntry : XposedModule() {
     private fun initializePrepared(context: Context) {
         if (retired || appearance != null || app!!.packageName != context.getPackageName()) return
         try {
-            appearance = HostAppearance(context, app!!)
+            appearance = HostAppearance(context, app!!, ::observeSesameWebView)
             if (app == SupportedApp.POVO && appearance!!.dark())
                 installListBinding(context.getClassLoader())
         } catch (unavailable: Exception) {
@@ -335,6 +341,23 @@ class HookEntry : XposedModule() {
                 "Configuration access requested: " + unavailable.javaClass.getSimpleName(),
             )
         }
+    }
+
+    private fun observeSesameWebView(view: WebView) {
+        if (!sesameWebViews.add(view)) return
+        val callback = view.webViewClient.javaClass.getMethod(
+            "onPageFinished", WebView::class.java, String::class.java,
+        )
+        if (sesamePageCallbacks.add(callback)) {
+            intercept(callback, Hooker { chain ->
+                val result = chain!!.proceed()
+                val web = chain.getArg(0) as? WebView
+                if (web != null && web in sesameWebViews) SesameTabAppearance.apply(web)
+                result
+            })
+        }
+        // This also covers WebViews already showing a page when the module is hot-reloaded.
+        SesameTabAppearance.apply(view)
     }
 
     private fun installListBinding(loader: ClassLoader?) {

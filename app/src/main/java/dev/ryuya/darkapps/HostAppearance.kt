@@ -19,7 +19,11 @@ import kotlin.jvm.JvmField
  * One per supported app process. Settings are sampled at launch, avoiding destructive screen
  * recreation.
  */
-class HostAppearance(context: Context, app: SupportedApp) {
+class HostAppearance(
+    context: Context,
+    app: SupportedApp,
+    observeSesameWebView: (WebView) -> Unit,
+) {
     @JvmField val context: Context
     @JvmField val app: SupportedApp
     @JvmField val icons: NeutralIcons = NeutralIcons()
@@ -35,7 +39,9 @@ class HostAppearance(context: Context, app: SupportedApp) {
     init {
         this.app = app
         if (app == SupportedApp.POVO) icons.foreground(DarkPalette.ICON)
-        nativeViews = NativeAppearance(icons, app)
+        nativeViews = NativeAppearance(icons, app) { view ->
+            if (webAppearance) observeSesameWebView(view)
+        }
         artwork = DeviceArtwork(app)
         this.context =
             if (context.getApplicationContext() != null) context.getApplicationContext()

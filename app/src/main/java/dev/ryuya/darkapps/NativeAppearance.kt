@@ -19,7 +19,11 @@ import java.util.IdentityHashMap
 import java.util.WeakHashMap
 
 /* Styles existing native views without replacing listeners, content or layout parameters. */
-class NativeAppearance(icons: NeutralIcons, app: SupportedApp?) {
+class NativeAppearance(
+    icons: NeutralIcons,
+    app: SupportedApp?,
+    private val onWebView: (WebView) -> Unit,
+) {
     private val detached: MutableSet<Drawable?>? =
         Collections.newSetFromMap<Drawable?>(WeakHashMap<Drawable?, Boolean?>())
     private val visited: MutableSet<Drawable?>? =
@@ -91,6 +95,7 @@ class NativeAppearance(icons: NeutralIcons, app: SupportedApp?) {
             view.setBackgroundColor(DarkPalette.BACKGROUND)
             if (!view.getSettings().isAlgorithmicDarkeningAllowed())
                 view.getSettings().setAlgorithmicDarkeningAllowed(true)
+            onWebView(view)
             return
         }
         if (view is ViewGroup) for (i in 0 until view.getChildCount()) visit(view.getChildAt(i))
