@@ -72,9 +72,14 @@ class DexKitProvider : ContentProvider() {
                     val result =
                         store.readOrExplore(generation) {
                             discoveryStarts.incrementAndGet()
-                            if (pkg == SupportedApp.POVO.packageName) {
-                                return@readOrExplore PovoBindings.explore(files.first())
+                            val base = files.first()
+                            when (SupportedApp.find(pkg)) {
+                                SupportedApp.POVO -> return@readOrExplore PovoBindings.explore(base)
+                                SupportedApp.UGREEN -> return@readOrExplore UgreenBindings.explore(base)
+                                SupportedApp.SESAME -> Unit
+                                null -> error("Missing supported host")
                             }
+                            SesameBindings.exploreWeb(base)?.let { return@readOrExplore it }
                             val profiles = catalog().getJSONArray("profiles")
                             val output = linkedMapOf<String, String?>()
                             var matchedProfile = false
@@ -88,7 +93,7 @@ class DexKitProvider : ContentProvider() {
                                 // A profile describes the complete base APK. A previously unknown
                                 // split is not guessed; its classes remain on their existing
                                 // guards.
-                                val resolved = DexKitEngine.explore(files.first(), profile)
+                                val resolved = DexKitEngine.explore(base, profile)
                                 for ((key, value) in resolved) {
                                     if (!output.containsKey(key)) output[key] = value
                                     else if (output[key] != value) output[key] = null
@@ -141,8 +146,9 @@ class DexKitProvider : ContentProvider() {
         if (method.startsWith("feature_")) return feature(method, checkNotNull(extras))
         refresh()
         val merged = linkedMapOf<String, String?>()
+        val targets = if (own) DexKitConfig.TARGETS else setOf(checkNotNull(arg))
         var ready = true
-        for (pkg in DexKitConfig.TARGETS) {
+        for (pkg in targets) {
             if (pkg !in DexKitConfig.PROFILE_PACKAGES[Build.VERSION.SDK_INT].orEmpty()) continue
             val expected = identity(pkg) ?: continue
             val result = results[pkg]

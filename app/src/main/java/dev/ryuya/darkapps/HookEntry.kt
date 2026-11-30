@@ -89,8 +89,8 @@ class HookEntry : XposedModule() {
         main.post {
             installed = true
             app = supported
-            whenAppearancePrepared(host) {
-                if (!installHooks(initial = false)) return@whenAppearancePrepared
+            DexSymbols.whenPrepared(host) {
+                if (!installHooks(initial = false)) return@whenPrepared
                 fun reattach(retries: Int) {
                     if (retired) return
                     initializePrepared(host)
@@ -322,19 +322,8 @@ class HookEntry : XposedModule() {
 
     private fun initialize(context: Context) {
         firstUnlock.run(context) {
-            whenAppearancePrepared(context) { initializePrepared(context) }
+            DexSymbols.whenPrepared(context) { initializePrepared(context) }
         }
-    }
-
-    private fun whenAppearancePrepared(context: Context, action: () -> Unit) {
-        if (app == SupportedApp.SESAME) {
-            val version = context.packageManager.getPackageInfo(context.packageName, 0)
-            if (SupportedApp.SESAME.usesWebAppearance(version.longVersionCode, version.versionName)) {
-                action()
-                return
-            }
-        }
-        DexSymbols.whenPrepared(context, action)
     }
 
     private fun initializePrepared(context: Context) {

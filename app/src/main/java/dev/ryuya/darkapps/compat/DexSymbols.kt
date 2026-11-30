@@ -94,6 +94,9 @@ object DexSymbols {
         return data.isNotEmpty() && data.values.all { it != null }
     }
 
+    fun provenClass(loader: ClassLoader?, name: String): Boolean =
+        prepared && group(loader)?.bindings?.get("C:$name") != null
+
     private val owners = WeakHashMap<ClassLoader, Pair<Long, Group?>>()
 
     fun configure(context: Context) {

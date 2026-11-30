@@ -5,7 +5,7 @@ import android.webkit.WebView
 import org.json.JSONObject
 
 internal object SesameWebAppearance {
-    private const val ORIGIN = "https://biz.candyhouse.co"
+    const val ORIGIN = "https://biz.candyhouse.co"
     private const val STYLE_ID = "dark-app-tools-sesame-tabs"
     private const val NAVIGATION = ".MuiBottomNavigation-root"
     private const val ACTION = "button.MuiBottomNavigationAction-root"

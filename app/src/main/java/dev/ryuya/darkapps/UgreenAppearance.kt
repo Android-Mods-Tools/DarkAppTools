@@ -11,9 +11,13 @@ import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.VectorDrawable
 import android.view.View
 import android.webkit.WebView
+import android.webkit.WebViewClient
 import dev.ryuya.darkapps.compat.DexSymbols
+import dev.ryuya.darkapps.compat.UgreenBindings
+import dev.ryuya.darkapps.compat.compatibleDeclaredMethod
 import io.github.libxposed.api.XposedInterface.Hooker
 import java.lang.reflect.Executable
+import java.lang.reflect.Modifier
 import java.util.WeakHashMap
 
 /** Color roles specific to UgreenConnect's native screens and React Native device dashboard. */
@@ -28,6 +32,7 @@ internal class UgreenAppearance {
     )
 
     private var cards: AccountCard? = null
+    private var feedbackType: Class<out WebViewClient>? = null
     private val feedbackViews = WeakHashMap<WebView, Unit>()
 
     fun installAccountHooks(
@@ -44,17 +49,24 @@ internal class UgreenAppearance {
         }
 
         try {
-            val client = DexSymbols.findClass(feedbackClient, loader)
+            val client = DexSymbols.findClass(UgreenBindings.FEEDBACK, loader)
+                .asSubclass(WebViewClient::class.java)
             val pageFinished = client.getDeclaredMethod(
                 "onPageFinished", WebView::class.java, String::class.java,
             )
+            check(pageFinished.returnType == Void.TYPE && !Modifier.isStatic(pageFinished.modifiers))
             intercept(pageFinished, Hooker { chain ->
                 val result = chain.proceed()
                 val view = chain.getArg(0) as? WebView
                 if (view != null) applyFeedbackStyle(view)
                 result
             })
+            feedbackType = client
         } catch (_: ReflectiveOperationException) {
+            unavailable("feedback form")
+        } catch (_: IllegalStateException) {
+            unavailable("feedback form")
+        } catch (_: ClassCastException) {
             unavailable("feedback form")
         }
     }
@@ -64,7 +76,7 @@ internal class UgreenAppearance {
     }
 
     fun feedbackAttached(view: WebView) {
-        if (view.webViewClient.javaClass.name == feedbackClient && !feedbackViews.containsKey(view)) {
+        if (feedbackType?.isInstance(view.webViewClient) == true && !feedbackViews.containsKey(view)) {
             applyFeedbackStyle(view)
         }
     }
@@ -84,10 +96,16 @@ internal class UgreenAppearance {
 
     private class AccountCard(private val type: Class<*>) {
         // Reviewed UCardDrawable stores its fill, stroke stops and shader dirty flag in these fields.
-        private val fill = type.getField("e")
-        private val start = type.getField("f")
-        private val end = type.getField("g")
-        private val shaderDirty = type.getField("k")
+        private val fill = field("e", Int::class.javaPrimitiveType!!)
+        private val start = field("f", Int::class.javaPrimitiveType!!)
+        private val end = field("g", Int::class.javaPrimitiveType!!)
+        private val shaderDirty = field("k", Boolean::class.javaPrimitiveType!!)
+
+        private fun field(name: String, fieldType: Class<*>) = type.getField(name).also {
+            if (!Drawable::class.java.isAssignableFrom(type) || it.type != fieldType ||
+                Modifier.isStatic(it.modifiers) || Modifier.isFinal(it.modifiers)
+            ) throw NoSuchFieldException(name)
+        }
 
         fun apply(drawable: Drawable) {
             if (!type.isInstance(drawable) || fill.getInt(drawable) != 0x99ffffff.toInt()) return
@@ -100,7 +118,6 @@ internal class UgreenAppearance {
     }
 
     private companion object {
-        const val feedbackClient = "com.ugreen.iot.connect.ui.user.g0"
         val feedbackStyle = """
             (() => {
               if (document.getElementById('dark-app-tools-feedback')) return;
@@ -279,19 +296,22 @@ internal class UgreenAppearance {
             val modifier = hostClass("androidx.compose.ui.h")
             val brush = hostClass("androidx.compose.ui.graphics.o0")
             val color = hostClass("androidx.compose.ui.graphics.z")
-            val composer = hostClass("androidx.compose.runtime.i")
+            val composer = hostClass(UgreenBindings.COMPOSER)
             val longType = Long::class.javaPrimitiveType!!
             val intType = Int::class.javaPrimitiveType!!
             val background = hostClass("androidx.compose.foundation.BackgroundKt")
                 .getDeclaredMethod("a", modifier, brush, hostClass("y.f"))
-            val getColor = hostClass("ag.b").getDeclaredMethod("t", composer, intType)
+            check(background.returnType == modifier && Modifier.isStatic(background.modifiers))
+            val getColor = hostClass(UgreenBindings.COLOR_RESOURCES).compatibleDeclaredMethod("t", composer, intType)
+            check(getColor.returnType == longType && Modifier.isStatic(getColor.modifiers))
             val icon = hostClass("androidx.compose.material3.IconKt")
             val iconTint = icon.declaredMethods.filter { method ->
-                method.name in setOf("a", "b") && method.parameterTypes.getOrNull(3) == longType &&
-                    method.parameterTypes.getOrNull(4) == composer
+                method.name in setOf("a", "b") && method.returnType == Void.TYPE && Modifier.isStatic(method.modifiers) &&
+                    method.parameterTypes.getOrNull(3) == longType && method.parameterTypes.getOrNull(4) == composer
             }
             val content = screen.declaredMethods.filter { method ->
                 method.name in setOf("b", "c", "d", "e") &&
+                    method.returnType == Void.TYPE && !Modifier.isStatic(method.modifiers) &&
                     method.parameterTypes.takeLast(2) == listOf(composer, intType)
             }
             check(content.size == 4 && iconTint.size == 2)

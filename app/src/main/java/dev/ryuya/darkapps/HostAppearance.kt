@@ -10,6 +10,8 @@ import android.view.ViewTreeObserver.OnGlobalLayoutListener
 import android.view.Window
 import android.view.WindowInsetsController
 import android.webkit.WebView
+import dev.ryuya.darkapps.compat.DexSymbols
+import dev.ryuya.darkapps.compat.SesameBindings
 import dev.ryuya.darkapps.compat.compatibleName
 import java.lang.ref.WeakReference
 import java.util.WeakHashMap
@@ -54,7 +56,8 @@ class HostAppearance(
     private fun initializeAppearance(context: Context, app: SupportedApp) {
         val packageInfo = context.getPackageManager().getPackageInfo(app.packageName, 0)
         version = packageInfo.versionName
-        webAppearance = app.usesWebAppearance(packageInfo.longVersionCode, version)
+        webAppearance = app.usesWebAppearance(packageInfo.longVersionCode, version) ||
+            (app == SupportedApp.SESAME && DexSymbols.provenClass(context.classLoader, SesameBindings.WEB_CLIENT))
         var enabled: Boolean = false
         var mode = ThemeChoice.SYSTEM
         var reset: Long = 0
@@ -68,7 +71,7 @@ class HostAppearance(
         }
         if (
             !app.accepts(packageInfo.getLongVersionCode(), version) &&
-                !dev.ryuya.darkapps.compat.DexSymbols.provenTarget(context.classLoader)
+                !DexSymbols.provenTarget(context.classLoader)
         ) {
             report("unsupported")
             return
