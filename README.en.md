@@ -1,6 +1,6 @@
 # Dark App Tools
 
-Installation requires Android 16 (API 36) or later.
+Installation requires Android 15 (API 35) or later.
 
 [日本語](README.md) · English
 
@@ -31,7 +31,7 @@ The module does not indiscriminately invert photos, videos, ad banners, or QR co
 
 ## Requirements
 
-Android 16 or 17 and an API 102 framework such as Vector or NPatch are required. Changes apply only to verified target versions.
+Android 15 through 17 and an API 102 framework such as Vector or NPatch are required. Changes apply only to verified target versions.
 
 | App | Version |
 | --- | --- |

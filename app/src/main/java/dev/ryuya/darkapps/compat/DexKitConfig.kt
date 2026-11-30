@@ -6,7 +6,7 @@ internal object DexKitConfig {
     val MODULE_VERSION
         get() = dev.ryuya.darkapps.BuildConfig.VERSION_CODE
 
-    const val PROFILE_HASH = "5ea4587d2495b8a4ff95a1db6f0be0ffa7a19bd8d724b11b49a3365f5d662cb4"
+    const val PROFILE_HASH = "738d40dc8ca52ee15c8fe767146e12ec22222c2b2fe7bced05f294c4f8ff9f53"
     val FEATURE_PREFIXES = setOf<String>()
     val TARGETS = setOf("co.candyhouse.sesame2", "com.kddi.kdla.jp", "com.ugreen.aiot.connect")
     val HOSTS = TARGETS
@@ -24,6 +24,7 @@ internal object DexKitConfig {
         )
     val PROFILE_PACKAGES =
         mapOf(
+            35 to TARGETS,
             36 to TARGETS,
             37 to TARGETS,
         )

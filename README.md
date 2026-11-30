@@ -1,6 +1,6 @@
 # Dark App Tools
 
-インストールにはAndroid 16（API 36）以降が必要です。
+インストールにはAndroid 15（API 35）以降が必要です。
 
 [日本語](README.md) · [English](README.en.md)
 
@@ -31,7 +31,7 @@
 
 ## 対応環境
 
-Android 16 / 17、VectorまたはNPatchなどAPI 102対応のフレームワークが必要です。確認済みの対象バージョンだけに適用します。
+Android 15〜17、VectorまたはNPatchなどAPI 102対応のフレームワークが必要です。確認済みの対象バージョンだけに適用します。
 
 | アプリ | バージョン |
 | --- | --- |

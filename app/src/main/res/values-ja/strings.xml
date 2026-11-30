@@ -39,7 +39,7 @@
     <string name="setup_title">導入方法</string>
     <string name="setup_body">VectorまたはNPatchでDark App Toolsを対象アプリに有効にします。対象アプリを導入した後にこの設定を開き、対象アプリを開き直すと適用されます。NPatchではrootなしで使えます。</string>
     <string name="compatibility">対応環境</string>
-    <string name="compatibility_body">Android 16以降、VectorまたはNPatchなどAPI 102対応のフレームワークで使えます。povo 1.71.0-JPと1.72.0-JPの描画を確認しています。対象アプリの描画処理を確認できない場合は元の表示を使います。Web画面の配色はAndroid System WebViewとページ側の対応にも依存します。</string>
+    <string name="compatibility_body">Android 15以降、VectorまたはNPatchなどAPI 102対応のフレームワークで使えます。povo 1.71.0-JPと1.72.0-JPの描画を確認しています。対象アプリの描画処理を確認できない場合は元の表示を使います。Web画面の配色はAndroid System WebViewとページ側の対応にも依存します。</string>
     <string name="privacy_body">保存するのは表示設定だけです。通信権限はなく、機器の鍵情報・契約情報へのアクセスや機器操作・購入・契約の変更を追加しません。CANDY HOUSEやKDDIとは関係のない非公式アプリです。</string>
     <string name="guard_title">クラッシュ保護</string>
     <string name="guard_body">各アプリで2分以内にクラッシュが3回確認された場合、そのアプリの表示変更を停止します。通常の終了や手動の再読み込みは数えません。保護の解除は各アプリのタブから行えます。</string>

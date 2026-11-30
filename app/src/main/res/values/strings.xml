@@ -39,7 +39,7 @@
     <string name="setup_title">Getting started</string>
     <string name="setup_body">Enable Dark App Tools for the apps you want to change in Vector or NPatch. Open these settings after installing the target apps, then close and reopen each target. NPatch can run without root.</string>
     <string name="compatibility">Compatibility</string>
-    <string name="compatibility_body">Requires Android 16 or later and a framework with API 102, such as Vector or NPatch. The povo 1.71.0-JP and 1.72.0-JP rendering contracts have been verified. Host versions with incompatible rendering retain their original appearance. Web content also depends on Android System WebView and the page.</string>
+    <string name="compatibility_body">Requires Android 15 or later and a framework with API 102, such as Vector or NPatch. The povo 1.71.0-JP and 1.72.0-JP rendering contracts have been verified. Host versions with incompatible rendering retain their original appearance. Web content also depends on Android System WebView and the page.</string>
     <string name="privacy_body">Only appearance preferences are stored. This module has no network permission. It does not add device actions, purchases or contract changes, or access device keys or contract data. Unofficial; not affiliated with CANDY HOUSE or KDDI.</string>
     <string name="guard_title">Crash protection</string>
     <string name="guard_body">Appearance changes stop separately for each app after three confirmed crashes within two minutes. Normal exits and manual reloads do not count. Reset protection from that app’s tab.</string>

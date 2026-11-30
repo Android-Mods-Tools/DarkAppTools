@@ -9,10 +9,10 @@ android {
     buildToolsVersion '37.0.0'
     defaultConfig {
         applicationId 'dev.ryuya.darkapps'
-        minSdk 36
+        minSdk 35
         targetSdk 37
-        versionCode 37
-        versionName '0.4.24'
+        versionCode 38
+        versionName '0.4.25'
     }
     buildFeatures {
         buildConfig true
