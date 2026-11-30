@@ -62,6 +62,8 @@ Verified with [NPatch 1.1.0](https://github.com/7723mod/NPatch/releases/tag/v1.1
 2. Patch the target with NPatch Local mode and select Dark App Tools in the target's module scope. In Integrated mode, embed the same version of the module.
 3. Open Dark App Tools after installing the patched target. Choose the appearance and then reopen the target.
 
+The first-run screens of Sesame 3.0.266 and povo 1.72.0-JP were verified in Local mode. The Google Play build of UgreenConnect 1.6.0.6 loaded the module in Integrated mode, then stopped at the app’s license check on the emulator.
+
 Android rejects updates signed by a different certificate. Back up important app data before removing an original app to install a patched copy. [NPatch installation guide](https://npatch.nkbe.top/en/guide/usage)
 
 ## Migration from 0.2.x / Sesame UI Tools
