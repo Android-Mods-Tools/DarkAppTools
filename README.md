@@ -1,10 +1,10 @@
 # Dark App Tools
 
-インストールにはAndroid 17（API 37）以降が必要です。
+インストールにはAndroid 16（API 36）以降が必要です。
 
 [日本語](README.md) · [English](README.en.md)
 
-セサミ・povo・UgreenConnectにダークモードを追加するVectorモジュールです。アプリごとに配色を選べます。
+セサミ・povo・UgreenConnectにダークモードを追加するAPI 102対応のXposedモジュールです。アプリごとに配色を選べます。
 
 ## 端末起動時の自動起動
 
@@ -31,7 +31,7 @@
 
 ## 対応環境
 
-Android 17、Vector API 102が必要です。確認済みの対象バージョンだけに適用します。
+Android 16 / 17、VectorまたはNPatchなどAPI 102対応のフレームワークが必要です。確認済みの対象バージョンだけに適用します。
 
 | アプリ | バージョン |
 | --- | --- |
@@ -53,6 +53,16 @@ Android 17、Vector API 102が必要です。確認済みの対象バージョ�
 OFFまたは「元のライト表示」を選んで対象アプリを開き直すと、元の配色に戻ります。クラッシュ保護で止まった場合は、対象アプリのタブで保護を解除できます。
 
 UgreenConnectの起動画面は、テーマを変えてから一度アプリを開くと、次の起動から新しい配色になります。Vectorの対象から外す前に、Dark App ToolsでUgreenConnectの表示変更をOFFにして一度開くと、起動画面も元の配色に戻ります。
+
+## NPatchで使う
+
+[NPatch 1.1.0](https://github.com/7723mod/NPatch/releases/tag/v1.1.0)とAPI 102で確認しています。rootとShizukuなしで使えます。
+
+1. Dark App Toolsの署名済みAPKをインストールします。
+2. NPatchのローカル方式で対象アプリをパッチし、対象のモジュールにDark App Toolsを追加します。組み込み方式では同じ版を埋め込みます。
+3. 対象アプリの導入後にDark App Toolsを開き、配色を選んだあとで対象アプリを開き直します。
+
+署名の異なるAPKを既存アプリに上書きすることはAndroidが拒否します。設定や機器情報を必要とする場合は、元のアプリを削除する前にバックアップを取ってください。 [NPatchの導入ガイド](https://npatch.nkbe.top/en/guide/usage)
 
 ## 0.2系・旧Sesame UI Toolsからの移行
 

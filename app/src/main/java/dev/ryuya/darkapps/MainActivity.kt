@@ -47,7 +47,6 @@ class MainActivity : AppCompatActivity() {
 
     public override fun onCreate(saved: Bundle?) {
         super.onCreate(saved)
-        ConfigurationAccess.grant(this)
         WindowCompat.setDecorFitsSystemWindows(getWindow(), false)
         val root = vertical()
         setContentView(root)
@@ -317,6 +316,8 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        // A rootless host can be reinstalled while this settings activity is in the background.
+        ConfigurationAccess.grant(this)
         for (app in SupportedApp.entries) refreshStatus(app)
     }
 

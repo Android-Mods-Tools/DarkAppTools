@@ -1,10 +1,10 @@
 # Dark App Tools
 
-Installation requires Android 17 (API 37) or later.
+Installation requires Android 16 (API 36) or later.
 
 [日本語](README.md) · English
 
-A Vector module that adds dark appearance to Sesame, povo, and UgreenConnect, with separate theme choices for each app.
+An API 102 Xposed module that adds dark appearance to Sesame, povo, and UgreenConnect, with separate theme choices for each app.
 
 ## Automatic startup after boot
 
@@ -31,7 +31,7 @@ The module does not indiscriminately invert photos, videos, ad banners, or QR co
 
 ## Requirements
 
-Android 17 and Vector API 102 are required. Changes apply only to verified target versions.
+Android 16 or 17 and an API 102 framework such as Vector or NPatch are required. Changes apply only to verified target versions.
 
 | App | Version |
 | --- | --- |
@@ -53,6 +53,16 @@ Ordinary updates do not require toggling the module off and on. Force-stop and r
 Select OFF or **Original light appearance** and reopen the target to restore its original colors. If crash protection stops a target, reset protection from that app's tab.
 
 To update the UgreenConnect starting screen after changing its theme, open the app once. The new starting screen takes effect on the next launch. Before removing UgreenConnect from Vector’s scope, turn off its appearance change in Dark App Tools and open the app once to restore its original starting screen.
+
+## Using NPatch without root
+
+Verified with [NPatch 1.1.0](https://github.com/7723mod/NPatch/releases/tag/v1.1.0). Root and Shizuku are optional for the appearance module.
+
+1. Install the signed Dark App Tools APK.
+2. Patch the target with NPatch Local mode and select Dark App Tools in the target's module scope. In Integrated mode, embed the same version of the module.
+3. Open Dark App Tools after installing the patched target. Choose the appearance and then reopen the target.
+
+Android rejects updates signed by a different certificate. Back up important app data before removing an original app to install a patched copy. [NPatch installation guide](https://npatch.nkbe.top/en/guide/usage)
 
 ## Migration from 0.2.x / Sesame UI Tools
 
