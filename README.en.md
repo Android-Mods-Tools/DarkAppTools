@@ -36,10 +36,10 @@ Android 17 and Vector API 102 are required. Changes apply only to verified targe
 | App | Version |
 | --- | --- |
 | Sesame | 3.0.266 |
-| povo | 1.71.0-JP |
+| povo | 1.71.0-JP, 1.72.0-JP |
 | UgreenConnect | 1.6.0.6 (69) |
 
-Unverified versions retain their original appearance. Physical-device validation on Android 17 covered the Sesame and povo home screens, povo's topping list and profile, scrolling its notification list, and restoring original colors when disabled. The same device test covered the UgreenConnect device list, account page, and charger port output. Web appearance also depends on Android System WebView and the page itself.
+Unverified versions retain their original appearance. The povo 1.72.0-JP rendering contracts were checked against the stock APK. Physical-device validation on Android 17 covered the Sesame and povo 1.71.0-JP home screens, povo's topping list and profile, scrolling its notification list, and restoring original colors when disabled. The same device test covered the UgreenConnect device list, account page, and charger port output. Web appearance also depends on Android System WebView and the page itself.
 
 ## Installation and updates
 

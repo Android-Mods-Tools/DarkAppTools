@@ -14,11 +14,13 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
 import dev.ryuya.darkapps.compat.DexSymbols
+import dev.ryuya.darkapps.compat.PovoBindings
 import dev.ryuya.darkapps.compat.compatibleField
 import dev.ryuya.darkapps.compat.compatibleMethod
 import dev.ryuya.darkapps.compat.compatibleName
 import java.lang.reflect.Field
 import java.lang.reflect.Method
+import java.lang.reflect.Modifier
 import java.util.Collections
 import java.util.HashMap
 import java.util.WeakHashMap
@@ -27,7 +29,7 @@ import kotlin.jvm.JvmRecord
 import kotlin.math.max
 import kotlin.math.round
 
-/* Reviewed povo 1.71.0-JP adapters; preserve host geometry and rasterize only known UI glyphs. */
+/* Keep the host geometry and recolor only the reviewed UI surfaces and glyphs. */
 class PovoAppearance {
     @JvmRecord
     private data class Card(
@@ -281,27 +283,23 @@ class PovoAppearance {
         private val SHAPES: ClassValue<PovoAppearance.Shape?> =
             object : ClassValue<PovoAppearance.Shape?>() {
                 override fun computeValue(type: Class<*>): PovoAppearance.Shape? {
-                    // This bundled MaterialShapeDrawable was minified by the reviewed povo build.
-                    // Its constant-state field c is the fill; method m updates it and invalidates
-                    // the
-                    // drawable.
-                    // HostAppearance's exact version gate must remain in place for this contract.
+                    // DexKit provides the fill setter and state field for newer povo builds.
                     var parent: Class<*>? = type
                     while (parent != null) {
-                        if (parent.compatibleName() != "Md.g") {
+                        if (parent.compatibleName() != PovoBindings.SHAPE) {
                             parent = parent.getSuperclass()
                             continue
                         }
                         try {
                             val state =
-                                DexSymbols.findClass("Md.g\$b", false, type.getClassLoader())
+                                DexSymbols.findClass(PovoBindings.STATE, false, type.classLoader)
                             val fill = state.compatibleField("c")
-                            if (fill.getType() != ColorStateList::class.java)
-                                return PovoAppearance.Shape.NONE
-                            return PovoAppearance.Shape(
-                                fill,
-                                parent.compatibleMethod("m", ColorStateList::class.java),
-                            )
+                            val setter = parent.compatibleMethod("m", ColorStateList::class.java)
+                            if (fill.type != ColorStateList::class.java || Modifier.isStatic(fill.modifiers) ||
+                                !Drawable.ConstantState::class.java.isAssignableFrom(state) ||
+                                setter.returnType != Void.TYPE || Modifier.isStatic(setter.modifiers)
+                            ) return PovoAppearance.Shape.NONE
+                            return PovoAppearance.Shape(fill, setter)
                         } catch (unavailable: ReflectiveOperationException) {
                             return PovoAppearance.Shape.NONE
                         }

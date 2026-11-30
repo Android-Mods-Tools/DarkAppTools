@@ -23,6 +23,7 @@ import android.webkit.WebView
 import android.widget.ImageView
 import android.widget.TextView
 import dev.ryuya.darkapps.compat.DexSymbols
+import dev.ryuya.darkapps.compat.PovoBindings
 import dev.ryuya.darkapps.compat.compatibleDeclaredMethod
 import dev.ryuya.darkapps.compat.compatibleField
 import dev.ryuya.darkapps.compat.compatibleName
@@ -37,6 +38,8 @@ import io.github.libxposed.api.XposedModuleInterface.HotReloadingParam
 import io.github.libxposed.api.XposedModuleInterface.PackageReadyParam
 import java.lang.reflect.Executable
 import java.lang.reflect.Method
+import java.lang.reflect.Modifier
+import java.lang.ref.WeakReference
 import java.util.Collections
 import java.util.WeakHashMap
 import kotlin.math.log
@@ -48,6 +51,7 @@ class HookEntry : XposedModule() {
     private var installed: Boolean = false
     private var app: SupportedApp? = null
     private var listBindingInstalled: Boolean = false
+    private var pendingActivity = WeakReference<Activity>(null)
     private val main = Handler(Looper.getMainLooper())
     private val handles = ArrayList<HookHandle>()
     private val sesameWebViews = Collections.newSetFromMap(WeakHashMap<WebView, Boolean>())
@@ -136,7 +140,9 @@ class HookEntry : XposedModule() {
                     if (appearance == null) initialize(activity!!)
                     if (appearance != null) appearance!!.prepare(activity!!)
                     val result = chain!!.proceed()
-                    appearance?.activityCreated(activity!!)
+                    val host = appearance
+                    if (host != null) host.activityCreated(activity!!)
+                    else rememberActivity(activity!!)
                     result
                 },
             )
@@ -147,8 +153,13 @@ class HookEntry : XposedModule() {
                 Hooker { chain: Chain? ->
                     val result = chain!!.proceed()
                     val activity: Activity? = chain!!.getArg(0) as Activity?
-                    if (appearance == null) initialize(activity!!)
-                    if (appearance != null) appearance!!.window(activity!!.getWindow())
+                    val host = appearance
+                    if (host == null) {
+                        rememberActivity(activity!!)
+                        initialize(activity)
+                    } else {
+                        host.window(activity!!.window)
+                    }
                     result
                 },
             )
@@ -305,6 +316,10 @@ class HookEntry : XposedModule() {
         }
     }
 
+    private fun rememberActivity(activity: Activity) {
+        if (activity.packageName == app?.packageName) pendingActivity = WeakReference(activity)
+    }
+
     private fun initialize(context: Context) {
         firstUnlock.run(context) {
             whenAppearancePrepared(context) { initializePrepared(context) }
@@ -325,8 +340,9 @@ class HookEntry : XposedModule() {
     private fun initializePrepared(context: Context) {
         if (retired || appearance != null || app!!.packageName != context.getPackageName()) return
         try {
-            appearance = HostAppearance(context, app!!, ::observeSesameWebView)
-            if (appearance!!.dark()) {
+            val host = HostAppearance(context, app!!, ::observeSesameWebView)
+            appearance = host
+            if (host.dark()) {
                 if (app == SupportedApp.POVO) installListBinding(context.classLoader)
                 appearance!!.ugreen?.let { ugreen ->
                     val report: (String) -> Unit = { component ->
@@ -336,7 +352,13 @@ class HookEntry : XposedModule() {
                     ugreen.installProfileHooks(context, ::intercept, report)
                     ugreen.installAccountHooks(context.classLoader, ::intercept, report)
                 }
+                // Discovery can finish after the first activity is already drawing.
+                pendingActivity.get()?.takeUnless { it.isDestroyed || it.isFinishing }?.let { activity ->
+                    host.prepare(activity)
+                    host.activityCreated(activity)
+                }
             }
+            pendingActivity.clear()
         } catch (unavailable: Exception) {
             val request =
                 Intent()
@@ -381,7 +403,7 @@ class HookEntry : XposedModule() {
         try {
             val adapter =
                 DexSymbols.findClass(
-                    "androidx.recyclerview.widget.RecyclerView\$Adapter",
+                    PovoBindings.ADAPTER,
                     false,
                     loader,
                 )
@@ -390,11 +412,13 @@ class HookEntry : XposedModule() {
                 if (
                     (method.compatibleName() != "bindViewHolder") ||
                         parameters.size != 2 ||
-                        parameters[1] != Int::class.javaPrimitiveType
+                        parameters[1] != Int::class.javaPrimitiveType ||
+                        method.returnType != Void.TYPE || Modifier.isStatic(method.modifiers) ||
+                        !Modifier.isPublic(method.modifiers) || !Modifier.isFinal(method.modifiers)
                 )
                     continue
                 val itemView = parameters[0].compatibleField("itemView")
-                if (itemView.getType() != View::class.java) continue
+                if (itemView.type != View::class.java || Modifier.isStatic(itemView.modifiers)) continue
                 // Run after the complete adapter binding, including offscreen prefetch/recycled
                 // rows.
                 // The reviewed host retains this public final method; its holder type is minified.

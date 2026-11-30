@@ -39,7 +39,7 @@
     <string name="setup_title">Getting started</string>
     <string name="setup_body">Enable Dark App Tools in Vector and select the apps you want to change. Force stop each target app from App info and open it again. Appearance settings are loaded when each app starts.</string>
     <string name="compatibility">Compatibility</string>
-    <string name="compatibility_body">Android 16–17, Vector API 102, Sesame 3.0.266 and povo 1.71.0-JP. Other host versions retain their original appearance. Web content also depends on Android System WebView and the page.</string>
+    <string name="compatibility_body">Requires Android 17 or later and Vector API 102. The povo 1.71.0-JP and 1.72.0-JP rendering contracts have been verified. Host versions with incompatible rendering retain their original appearance. Web content also depends on Android System WebView and the page.</string>
     <string name="privacy_body">Only appearance preferences are stored. This module has no network permission. It does not add device actions, purchases or contract changes, or access device keys or contract data. Unofficial; not affiliated with CANDY HOUSE or KDDI.</string>
     <string name="guard_title">Crash protection</string>
     <string name="guard_body">Appearance changes stop separately for each app after three confirmed crashes within two minutes. Normal exits and manual reloads do not count. Reset protection from that app’s tab.</string>

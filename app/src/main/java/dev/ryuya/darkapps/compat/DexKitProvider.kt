@@ -5,6 +5,7 @@ import android.database.Cursor
 import android.net.Uri
 import android.os.*
 import dev.ryuya.darkapps.BackgroundExecutors
+import dev.ryuya.darkapps.SupportedApp
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import org.json.JSONObject
@@ -71,6 +72,9 @@ class DexKitProvider : ContentProvider() {
                     val result =
                         store.readOrExplore(generation) {
                             discoveryStarts.incrementAndGet()
+                            if (pkg == SupportedApp.POVO.packageName) {
+                                return@readOrExplore PovoBindings.explore(files.first())
+                            }
                             val profiles = catalog().getJSONArray("profiles")
                             val output = linkedMapOf<String, String?>()
                             var matchedProfile = false
