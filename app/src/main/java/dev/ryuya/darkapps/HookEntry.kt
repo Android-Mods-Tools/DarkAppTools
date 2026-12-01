@@ -56,6 +56,7 @@ class HookEntry : XposedModule() {
     private val handles = ArrayList<HookHandle>()
     private val sesameWebViews = Collections.newSetFromMap(WeakHashMap<WebView, Boolean>())
     private val sesamePageCallbacks = mutableSetOf<Method>()
+    private var reconnectState: Array<*>? = null
     @Volatile private var retired = false
 
     override fun onPackageReady(param: PackageReadyParam) {
@@ -67,7 +68,17 @@ class HookEntry : XposedModule() {
 
     override fun onHotReloading(param: HotReloadingParam): Boolean {
         return MainThreadReload.run(main) handOff@{
-            val host = appearance ?: return@handOff false
+            val host = appearance
+            if (host == null) {
+                val pending = reconnectState ?: return@handOff false
+                param.setSavedInstanceState(pending)
+                reconnectState = null
+                retired = true
+                main.removeCallbacksAndMessages(null)
+                DexSymbols.detachObserver()
+                removeHooks()
+                return@handOff true
+            }
             if (Application.getProcessName() != host.app.packageName) return@handOff false
             param.setSavedInstanceState(arrayOf(host.context, host.exportRoots()))
             retired = true
@@ -85,12 +96,13 @@ class HookEntry : XposedModule() {
         if (param.processName != host.packageName) return
         val supported = SupportedApp.find(host.packageName) ?: return
         val roots = state.getOrNull(1) as? Array<*> ?: return
-        val previous = param.oldHookHandles
-        main.post {
+        check(MainThreadReload.run(main) {
+            reconnectState = state
+            param.oldHookHandles.forEach { it.unhook() }
             installed = true
             app = supported
-            DexSymbols.whenPrepared(host) {
-                if (!installHooks(initial = false)) return@whenPrepared
+            DexSymbols.whenPrepared(host, requireProof = true) {
+                if (reconnectState !== state || !installHooks(initial = false)) return@whenPrepared
                 fun reattach(retries: Int) {
                     if (retired) return
                     initializePrepared(host)
@@ -102,13 +114,14 @@ class HookEntry : XposedModule() {
                         return
                     }
                     ready.restoreRoots(roots)
-                    previous.forEach { it.unhook() }
+                    reconnectState = null
                     log(4, "DarkAppTools", "ONEUI_MODS_HOT_RELOAD package=${BuildConfig.APPLICATION_ID} " +
                         "version=${BuildConfig.VERSION_CODE} pid=${Process.myPid()}")
                 }
                 reattach(3)
             }
-        }
+            true
+        }) { "Dark App Tools host main thread was unavailable" }
     }
 
     private fun installHooks(initial: Boolean): Boolean {
