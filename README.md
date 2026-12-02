@@ -43,7 +43,7 @@ UgreenConnectはアプリ更新後に設定への接続を復旧し、標準の�
 
 ## 導入・更新
 
-1. [Releases](https://github.com/OneUI-Mods/DarkAppTools/releases)から署名済みrelease APKをインストールします。
+1. [Releases](https://github.com/Android-Mods-Tools/DarkAppTools/releases)から署名済みrelease APKをインストールします。
 2. VectorでDark App Toolsを有効にし、ダーク化するアプリを対象に追加します。
 3. Dark App Toolsで対象アプリのタブからテーマを選びます。
 4. 対象アプリをアプリ情報から強制停止し、開き直します。端末・SystemUIの再起動は不要です。
@@ -76,7 +76,7 @@ UgreenConnectの起動画面は、テーマを変えてから一度アプリを�
 4. セサミ・povoを強制停止して開き直し、表示とモジュールの状態を確認します。
 5. 新版が動くことを確認してから旧パッケージだけをアンインストールします。元のセサミ・povoアプリは引き続き必要です。
 
-通常の0.3系以降の更新では、設定を保持して上書きインストールできます。現在の配布先はこのリポジトリの[Releases](https://github.com/OneUI-Mods/DarkAppTools/releases)です。
+通常の0.3系以降の更新では、設定を保持して上書きインストールできます。現在の配布先はこのリポジトリの[Releases](https://github.com/Android-Mods-Tools/DarkAppTools/releases)です。
 
 ## 制限とプライバシー
 

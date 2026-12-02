@@ -43,7 +43,7 @@ Dark App Tools reconnects to its settings after UgreenConnect updates and applie
 
 ## Installation and updates
 
-1. Install the signed release APK from [Releases](https://github.com/OneUI-Mods/DarkAppTools/releases).
+1. Install the signed release APK from [Releases](https://github.com/Android-Mods-Tools/DarkAppTools/releases).
 2. Enable Dark App Tools in Vector and add the apps that you want to theme to its scope.
 3. Select a theme from each target's tab in Dark App Tools.
 4. Force-stop the target through App info and reopen it. A device or SystemUI restart is not required.
@@ -76,7 +76,7 @@ Version 0.3.0 and later use package `dev.ryuya.darkapps`. It is a separate app f
 4. Force-stop and reopen Sesame and povo; confirm their appearance and module status.
 5. Uninstall only the old module package after confirming the new one works. The original Sesame and povo apps are still required.
 
-Normal updates within 0.3.x and later install in place and preserve settings. Current downloads are in this repository's [Releases](https://github.com/OneUI-Mods/DarkAppTools/releases).
+Normal updates within 0.3.x and later install in place and preserve settings. Current downloads are in this repository's [Releases](https://github.com/Android-Mods-Tools/DarkAppTools/releases).
 
 ## Limitations and privacy
 
