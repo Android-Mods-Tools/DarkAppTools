@@ -70,7 +70,8 @@ class HostAppearance(
             }
         }
         if (
-            !app.accepts(packageInfo.getLongVersionCode(), version) &&
+            app != SupportedApp.UGREEN &&
+                !app.accepts(packageInfo.getLongVersionCode(), version) &&
                 !DexSymbols.provenTarget(context.classLoader)
         ) {
             report("unsupported")

@@ -1,9 +1,9 @@
 package dev.ryuya.darkapps.compat
 
 import dev.ryuya.darkapps.BuildConfig
+import dev.ryuya.darkapps.ConfigurationAccess
 import android.content.Context
 import android.database.ContentObserver
-import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import java.io.File
@@ -121,7 +121,7 @@ object DexSymbols {
             }
         }
         snapshot = Snapshot(snapshot.epoch + 1, initial)
-        val uri = Uri.parse("content://${DexKitConfig.MODULE_ID}.dexkit/ready")
+        val uri = ConfigurationAccess.dexkitUri
         fun read(): Boolean =
             try {
                 val result =
@@ -162,15 +162,38 @@ object DexSymbols {
                 false
             }
         if (!read()) {
+            val main = Handler(Looper.getMainLooper())
             val observer =
-                object : ContentObserver(Handler(Looper.getMainLooper())) {
+                object : ContentObserver(main) {
                     override fun onChange(selfChange: Boolean) {
                         if (pendingObserver?.second === this && read()) detachObserver()
                     }
                 }
             pendingObserver = context to observer
-            context.contentResolver.registerContentObserver(uri, false, observer)
-            if (read()) detachObserver()
+            fun subscribe(): Boolean = runCatching {
+                context.contentResolver.registerContentObserver(uri, false, observer)
+            }.isSuccess
+            fun awaitAccess(retry: Int) {
+                if (pendingObserver?.second !== observer) return
+                if (read()) {
+                    detachObserver()
+                    return
+                }
+                if (subscribe()) {
+                    if (read()) detachObserver()
+                    return
+                }
+                if (retry == 0 && context.packageName in DexKitConfig.HOSTS) {
+                    runCatching { ConfigurationAccess.request(context) }
+                }
+                if (retry < 5) {
+                    main.postDelayed({ awaitAccess(retry + 1) }, 250L shl retry)
+                } else {
+                    detachObserver()
+                    configured = false
+                }
+            }
+            awaitAccess(0)
         }
     }
 

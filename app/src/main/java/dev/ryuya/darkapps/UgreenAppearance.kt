@@ -293,38 +293,16 @@ internal class UgreenAppearance {
             val loader = context.classLoader
             fun hostClass(name: String) = DexSymbols.findClass(name, loader)
             val screen = hostClass("com.ugreen.iot.connect.ui.screen.MineScreen")
-            val modifier = hostClass("androidx.compose.ui.h")
-            val brush = hostClass("androidx.compose.ui.graphics.o0")
-            val color = hostClass("androidx.compose.ui.graphics.z")
             val composer = hostClass(UgreenBindings.COMPOSER)
             val longType = Long::class.javaPrimitiveType!!
             val intType = Int::class.javaPrimitiveType!!
-            val background = hostClass("androidx.compose.foundation.BackgroundKt")
-                .getDeclaredMethod("a", modifier, brush, hostClass("y.f"))
-            check(background.returnType == modifier && Modifier.isStatic(background.modifiers))
             val getColor = hostClass(UgreenBindings.COLOR_RESOURCES).compatibleDeclaredMethod("t", composer, intType)
             check(getColor.returnType == longType && Modifier.isStatic(getColor.modifiers))
-            val icon = hostClass("androidx.compose.material3.IconKt")
-            val iconTint = icon.declaredMethods.filter { method ->
-                method.name in setOf("a", "b") && method.returnType == Void.TYPE && Modifier.isStatic(method.modifiers) &&
-                    method.parameterTypes.getOrNull(3) == longType && method.parameterTypes.getOrNull(4) == composer
-            }
             val content = screen.declaredMethods.filter { method ->
-                method.name in setOf("b", "c", "d", "e") &&
-                    method.returnType == Void.TYPE && !Modifier.isStatic(method.modifiers) &&
+                method.returnType == Void.TYPE && !Modifier.isStatic(method.modifiers) && !method.isSynthetic &&
                     method.parameterTypes.takeLast(2) == listOf(composer, intType)
             }
-            check(content.size == 4 && iconTint.size == 2)
-            val unspecifiedColor = color.getField("g").getLong(null)
-            val colorValue = color.getDeclaredConstructor(longType).apply { isAccessible = true }
-            val profileBrush = brush.getConstructor(List::class.java, ArrayList::class.java, longType, longType)
-                .newInstance(
-                    listOf(
-                        colorValue.newInstance(composeColor(DashboardPalette.TOP)),
-                        colorValue.newInstance(composeColor(DarkPalette.CARD)),
-                    ),
-                    null, 0L, Float.POSITIVE_INFINITY.toRawBits().toLong(),
-                )
+            check(content.isNotEmpty())
             val roles = mapOf(
                 "color_font_primary" to DarkPalette.TEXT,
                 "color_font_weak" to DarkPalette.SECONDARY,
@@ -345,14 +323,82 @@ internal class UgreenAppearance {
                     }
                 })
             }
-            intercept(background, Hooker { chain ->
-                if (composing.get() != true) chain.proceed()
-                else chain.proceed(arrayOf(chain.getArg(0), profileBrush, chain.getArg(2)))
-            })
             intercept(getColor, Hooker { chain ->
                 val replacement = if (composing.get() == true) roles[chain.getArg(1) as Int] else null
                 if (replacement == null) chain.proceed() else composeColor(replacement)
             })
+            installProfileBrush(loader, composing, intercept, unavailable)
+            installProfileIcons(loader, composer, composing, intercept, unavailable)
+        } catch (_: ReflectiveOperationException) {
+            unavailable("account profile")
+        } catch (_: IllegalStateException) {
+            unavailable("account profile")
+        }
+    }
+
+    private fun installProfileBrush(
+        loader: ClassLoader,
+        composing: ThreadLocal<Boolean>,
+        intercept: (Executable, Hooker) -> Unit,
+        unavailable: (String) -> Unit,
+    ) {
+        try {
+            val longType = Long::class.javaPrimitiveType!!
+            val background = DexSymbols.findClass("androidx.compose.foundation.BackgroundKt", loader)
+                .declaredMethods.singleOrNull { method ->
+                    val parameters = method.parameterTypes
+                    Modifier.isStatic(method.modifiers) && parameters.size == 3 &&
+                        method.returnType == parameters[0] && parameters[0].isInterface &&
+                        parameters[0].name.startsWith("androidx.compose.ui.") &&
+                        parameters[1].name.startsWith("androidx.compose.ui.graphics.") &&
+                        parameters[1].constructors.any { constructor ->
+                            constructor.parameterTypes.toList() ==
+                                listOf(List::class.java, ArrayList::class.java, longType, longType)
+                        } && !parameters[2].isPrimitive
+                } ?: throw NoSuchMethodException("Compose brush background")
+            val color = DexSymbols.findClass("androidx.compose.ui.graphics.z", loader)
+            val colorValue = color.getDeclaredConstructor(longType).apply { isAccessible = true }
+            val profileBrush = background.parameterTypes[1]
+                .getConstructor(List::class.java, ArrayList::class.java, longType, longType)
+                .newInstance(
+                    listOf(
+                        colorValue.newInstance(composeColor(DashboardPalette.TOP)),
+                        colorValue.newInstance(composeColor(DarkPalette.CARD)),
+                    ),
+                    null, 0L, Float.POSITIVE_INFINITY.toRawBits().toLong(),
+                )
+            intercept(background, Hooker { chain ->
+                if (composing.get() != true) chain.proceed()
+                else chain.proceed(arrayOf(chain.getArg(0), profileBrush, chain.getArg(2)))
+            })
+        } catch (_: ReflectiveOperationException) {
+            unavailable("account profile gradient")
+        }
+    }
+
+    private fun installProfileIcons(
+        loader: ClassLoader,
+        composer: Class<*>,
+        composing: ThreadLocal<Boolean>,
+        intercept: (Executable, Hooker) -> Unit,
+        unavailable: (String) -> Unit,
+    ) {
+        try {
+            val longType = Long::class.javaPrimitiveType!!
+            val intType = Int::class.javaPrimitiveType!!
+            val iconTint = DexSymbols.findClass("androidx.compose.material3.IconKt", loader)
+                .declaredMethods.filter { method ->
+                    val parameters = method.parameterTypes
+                    method.returnType == Void.TYPE && Modifier.isStatic(method.modifiers) &&
+                        parameters.size == 7 && parameters[1] == String::class.java &&
+                        parameters[2].isInterface && parameters[2].name.startsWith("androidx.compose.ui.") &&
+                        parameters.takeLast(4) == listOf(longType, composer, intType, intType)
+                }
+            if (iconTint.isEmpty()) throw NoSuchMethodException("Compose icon tint")
+            val color = DexSymbols.findClass("androidx.compose.ui.graphics.z", loader)
+            val unspecifiedColor = color.getField("g").apply {
+                if (type != longType || !Modifier.isStatic(modifiers)) throw NoSuchFieldException(name)
+            }.getLong(null)
             for (method in iconTint) {
                 intercept(method, Hooker { chain ->
                     if (composing.get() != true) return@Hooker chain.proceed()
@@ -370,9 +416,7 @@ internal class UgreenAppearance {
                 })
             }
         } catch (_: ReflectiveOperationException) {
-            unavailable("account profile")
-        } catch (_: IllegalStateException) {
-            unavailable("account profile")
+            unavailable("account profile icons")
         }
     }
 

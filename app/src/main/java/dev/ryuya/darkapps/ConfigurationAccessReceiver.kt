@@ -23,7 +23,7 @@ class ConfigurationAccessReceiver : BroadcastReceiver() {
                 if (
                     sender == context.getPackageManager().getApplicationInfo(app.packageName, 0).uid
                 ) {
-                    ConfigurationAccess.grant(context)
+                    ConfigurationAccess.grant(context, app)
                     return
                 }
             } catch (unavailable: NameNotFoundException) {}

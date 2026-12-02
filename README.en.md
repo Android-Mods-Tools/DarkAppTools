@@ -31,15 +31,15 @@ The module does not indiscriminately invert photos, videos, ad banners, or QR co
 
 ## Requirements
 
-Android 15 through 17 and an API 102 framework such as Vector or NPatch are required. Changes apply only to verified target versions.
+Android 15 through 17 and an API 102 framework such as Vector or NPatch are required.
 
 | App | Version |
 | --- | --- |
 | Sesame | 3.0.266 |
 | povo | 1.71.0-JP, 1.72.0-JP |
-| UgreenConnect | 1.6.0.6 (69) |
+| UgreenConnect | 1.6.0.6 (69), 1.7.0.9 (78) |
 
-Unverified versions retain their original appearance. The povo 1.72.0-JP rendering contracts were checked against the stock APK. Physical-device validation on Android 17 covered the Sesame and povo 1.71.0-JP home screens, povo's topping list and profile, scrolling its notification list, and restoring original colors when disabled. The same device test covered the UgreenConnect device list, account page, and charger port output. Web appearance also depends on Android System WebView and the page itself.
+Dark App Tools reconnects to its settings after UgreenConnect updates and applies dark colors to standard screens. Screen-specific adjustments, including My Page, apply when their rendering contracts match. The povo 1.72.0-JP rendering contracts were checked against the stock APK. Physical-device validation on Android 17 covered the Sesame and povo 1.71.0-JP home screens, povo's topping list and profile, scrolling its notification list, and restoring original colors when disabled. The same device test covered the UgreenConnect 1.6.0.6 device list, account page, and charger port output. Web appearance also depends on Android System WebView and the page itself.
 
 ## Installation and updates
 

@@ -3,12 +3,9 @@ package dev.ryuya.darkapps
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.Application
-import android.app.BroadcastOptions
 import android.app.Dialog
 import android.app.Instrumentation
-import android.content.ComponentName
 import android.content.Context
-import android.content.Intent
 import android.content.res.ColorStateList
 import android.content.res.Resources
 import android.content.res.Resources.Theme
@@ -57,6 +54,9 @@ class HookEntry : XposedModule() {
     private val sesameWebViews = Collections.newSetFromMap(WeakHashMap<WebView, Boolean>())
     private val sesamePageCallbacks = mutableSetOf<Method>()
     private var reconnectState: Array<*>? = null
+    private var ugreenBindingQueued = false
+    private var ugreenSettingsRetries = 0
+    private var ugreenSettingsRetryScheduled = false
     @Volatile private var retired = false
 
     override fun onPackageReady(param: PackageReadyParam) {
@@ -101,8 +101,8 @@ class HookEntry : XposedModule() {
             param.oldHookHandles.forEach { it.unhook() }
             installed = true
             app = supported
-            DexSymbols.whenPrepared(host, requireProof = true) {
-                if (reconnectState !== state || !installHooks(initial = false)) return@whenPrepared
+            val attach = attach@{
+                if (reconnectState !== state || !installHooks(initial = false)) return@attach
                 fun reattach(retries: Int) {
                     if (retired) return
                     initializePrepared(host)
@@ -120,6 +120,8 @@ class HookEntry : XposedModule() {
                 }
                 reattach(3)
             }
+            if (supported == SupportedApp.UGREEN) attach()
+            else DexSymbols.whenPrepared(host, requireProof = true, action = attach)
             true
         }) { "Dark App Tools host main thread was unavailable" }
     }
@@ -172,6 +174,7 @@ class HookEntry : XposedModule() {
                         initialize(activity)
                     } else {
                         host.window(activity!!.window)
+                        if (host.ugreen != null && host.dark()) DexSymbols.configure(host.context)
                     }
                     result
                 },
@@ -335,7 +338,9 @@ class HookEntry : XposedModule() {
 
     private fun initialize(context: Context) {
         firstUnlock.run(context) {
-            DexSymbols.whenPrepared(context) { initializePrepared(context) }
+            val host = context.applicationContext ?: context
+            if (app == SupportedApp.UGREEN) initializePrepared(host)
+            else DexSymbols.whenPrepared(host) { initializePrepared(host) }
         }
     }
 
@@ -346,13 +351,8 @@ class HookEntry : XposedModule() {
             appearance = host
             if (host.dark()) {
                 if (app == SupportedApp.POVO) installListBinding(context.classLoader)
-                appearance!!.ugreen?.let { ugreen ->
-                    val report: (String) -> Unit = { component ->
-                        log(5, "DarkAppTools", "UGREEN appearance unavailable: " + component)
-                    }
-                    ugreen.installReactHooks(context.classLoader, ::intercept, report)
-                    ugreen.installProfileHooks(context, ::intercept, report)
-                    ugreen.installAccountHooks(context.classLoader, ::intercept, report)
+                host.ugreen?.let {
+                    installUgreenHooks(host)
                 }
                 // Discovery can finish after the first activity is already drawing.
                 pendingActivity.get()?.takeUnless { it.isDestroyed || it.isFinishing }?.let { activity ->
@@ -362,24 +362,40 @@ class HookEntry : XposedModule() {
             }
             pendingActivity.clear()
         } catch (unavailable: Exception) {
-            val request =
-                Intent()
-                    .setComponent(
-                        ComponentName(
-                            BuildConfig.APPLICATION_ID,
-                            ConfigurationAccessReceiver::class.java.compatibleName(),
-                        ),
-                    )
-            context.sendBroadcast(
-                request,
-                null,
-                BroadcastOptions.makeBasic().setShareIdentityEnabled(true).toBundle(),
-            )
+            if (app == SupportedApp.UGREEN) {
+                if (ugreenSettingsRetryScheduled || ugreenSettingsRetries == 3) return
+                if (ugreenSettingsRetries == 0) runCatching { ConfigurationAccess.request(context) }
+                ugreenSettingsRetryScheduled = true
+                main.postDelayed({
+                    ugreenSettingsRetryScheduled = false
+                    initializePrepared(context)
+                }, 250L shl ugreenSettingsRetries++)
+            } else {
+                runCatching { ConfigurationAccess.request(context) }
+            }
             log(
                 5,
                 "DarkAppTools",
                 "Configuration access requested: " + unavailable.javaClass.getSimpleName(),
             )
+        }
+    }
+
+    private fun installUgreenHooks(host: HostAppearance) {
+        val ugreen = host.ugreen ?: return
+        if (ugreenBindingQueued) return
+        ugreenBindingQueued = true
+        val context = host.context
+        val report: (String) -> Unit = { component ->
+            log(5, "DarkAppTools", "UGREEN appearance unavailable: " + component)
+        }
+        // The dashboard uses stable React contracts and can be themed before discovery.
+        ugreen.installReactHooks(context.classLoader, ::intercept, report)
+        DexSymbols.whenPrepared(context) {
+            if (retired || appearance !== host || !host.dark()) return@whenPrepared
+            ugreen.installProfileHooks(context, ::intercept, report)
+            ugreen.installAccountHooks(context.classLoader, ::intercept, report)
+            host.restoreRoots(host.exportRoots())
         }
     }
 

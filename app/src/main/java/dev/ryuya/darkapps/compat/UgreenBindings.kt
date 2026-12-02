@@ -23,10 +23,16 @@ internal object UgreenBindings {
             bindings[colorKey] = null
             bindings["C:$FEEDBACK"] = feedbackClient(bridge)
             val screen = bridge.getClassData(MINE) ?: return@use bindings
+            val composers = screen.methods.filter { method ->
+                method.returnTypeName == "void" && !Modifier.isStatic(method.modifiers) &&
+                    method.paramTypeNames.lastOrNull() == "int"
+            }.mapNotNull { it.paramTypeNames.dropLast(1).lastOrNull() }
+                .filter { it.startsWith("androidx.compose.runtime.") }
+                .toSet()
             val color = screen.methods.flatMap { it.invokes }.distinctBy { it.descriptor }.singleOrNull { method ->
                 val params = method.paramTypeNames
                 method.returnTypeName == "long" && params.size == 2 && params[1] == "int" &&
-                    params[0].startsWith("androidx.compose.runtime.") &&
+                    params[0] in composers &&
                     Modifier.isPublic(method.modifiers) && Modifier.isStatic(method.modifiers) &&
                     method.invokes.any {
                         it.declaredClassName == "android.content.res.Resources" && it.name == "getColor" &&
