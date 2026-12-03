@@ -1,0 +1,478 @@
+package net.ryuya_dev.darkapps
+
+import android.annotation.SuppressLint
+import android.app.Activity
+import android.app.Application
+import android.app.Dialog
+import android.app.Instrumentation
+import android.content.Context
+import android.content.res.ColorStateList
+import android.content.res.Resources
+import android.content.res.Resources.Theme
+import android.graphics.drawable.Drawable
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.Process
+import android.util.TypedValue
+import android.view.View
+import android.webkit.WebView
+import android.widget.ImageView
+import android.widget.TextView
+import net.ryuya_dev.darkapps.compat.DexSymbols
+import net.ryuya_dev.darkapps.compat.PovoBindings
+import net.ryuya_dev.darkapps.compat.compatibleDeclaredMethod
+import net.ryuya_dev.darkapps.compat.compatibleField
+import net.ryuya_dev.darkapps.compat.compatibleName
+import net.ryuya_dev.darkapps.startup.FirstUnlockGate
+import io.github.libxposed.api.XposedInterface.Chain
+import io.github.libxposed.api.XposedInterface.ExceptionMode
+import io.github.libxposed.api.XposedInterface.HookHandle
+import io.github.libxposed.api.XposedInterface.Hooker
+import io.github.libxposed.api.XposedModule
+import io.github.libxposed.api.XposedModuleInterface.HotReloadedParam
+import io.github.libxposed.api.XposedModuleInterface.HotReloadingParam
+import io.github.libxposed.api.XposedModuleInterface.PackageReadyParam
+import java.lang.reflect.Executable
+import java.lang.reflect.Method
+import java.lang.reflect.Modifier
+import java.lang.ref.WeakReference
+import java.util.Collections
+import java.util.WeakHashMap
+import kotlin.math.log
+
+/* Presentation-only hooks, confined to each supported app’s main process. */
+class HookEntry : XposedModule() {
+    private var appearance: HostAppearance? = null
+    private val firstUnlock = FirstUnlockGate()
+    private var installed: Boolean = false
+    private var app: SupportedApp? = null
+    private var listBindingInstalled: Boolean = false
+    private var pendingActivity = WeakReference<Activity>(null)
+    private val main = Handler(Looper.getMainLooper())
+    private val handles = ArrayList<HookHandle>()
+    private val sesameWebViews = Collections.newSetFromMap(WeakHashMap<WebView, Boolean>())
+    private val sesamePageCallbacks = mutableSetOf<Method>()
+    private var reconnectState: Array<*>? = null
+    private var ugreenBindingQueued = false
+    private var ugreenSettingsRetries = 0
+    private var ugreenSettingsRetryScheduled = false
+    @Volatile private var retired = false
+
+    override fun onPackageReady(param: PackageReadyParam) {
+        if (installed || (SupportedApp.find(param.getPackageName()).also { app = it }) == null)
+            return
+        installed = true
+        installHooks(initial = true)
+    }
+
+    override fun onHotReloading(param: HotReloadingParam): Boolean {
+        return MainThreadReload.run(main) handOff@{
+            val host = appearance
+            if (host == null) {
+                val pending = reconnectState ?: return@handOff false
+                param.setSavedInstanceState(pending)
+                reconnectState = null
+                retired = true
+                main.removeCallbacksAndMessages(null)
+                DexSymbols.detachObserver()
+                removeHooks()
+                return@handOff true
+            }
+            if (Application.getProcessName() != host.app.packageName) return@handOff false
+            param.setSavedInstanceState(arrayOf(host.context, host.exportRoots()))
+            retired = true
+            sesameWebViews.toList().forEach(SesameWebAppearance::remove)
+            sesameWebViews.clear()
+            host.retire()
+            DexSymbols.detachObserver()
+            true
+        }
+    }
+
+    override fun onHotReloaded(param: HotReloadedParam) {
+        val state = param.savedInstanceState as? Array<*> ?: return
+        val host = state.getOrNull(0) as? Context ?: return
+        if (param.processName != host.packageName) return
+        val supported = SupportedApp.find(host.packageName) ?: return
+        val roots = state.getOrNull(1) as? Array<*> ?: return
+        check(MainThreadReload.run(main) {
+            reconnectState = state
+            param.oldHookHandles.forEach { it.unhook() }
+            installed = true
+            app = supported
+            val attach = attach@{
+                if (reconnectState !== state || !installHooks(initial = false)) return@attach
+                fun reattach(retries: Int) {
+                    if (retired) return
+                    initializePrepared(host)
+                    val ready = appearance
+                    if (ready == null) {
+                        // The package replacement can briefly revoke the settings URI grant.
+                        if (retries > 0) main.postDelayed({ reattach(retries - 1) }, 350L)
+                        else removeHooks()
+                        return
+                    }
+                    ready.restoreRoots(roots)
+                    reconnectState = null
+                    log(4, "DarkAppTools", "ONEUI_MODS_HOT_RELOAD package=${BuildConfig.APPLICATION_ID} " +
+                        "version=${BuildConfig.VERSION_CODE} pid=${Process.myPid()}")
+                }
+                reattach(3)
+            }
+            if (supported == SupportedApp.UGREEN) attach()
+            else DexSymbols.whenPrepared(host, requireProof = true, action = attach)
+            true
+        }) { "Dark App Tools host main thread was unavailable" }
+    }
+
+    private fun installHooks(initial: Boolean): Boolean {
+        try {
+            if (initial) intercept(
+                Application::class.java.compatibleDeclaredMethod("attach", Context::class.java),
+                Hooker { chain: Chain? ->
+                    val result = chain!!.proceed()
+                    val context: Context? = chain!!.getArg(0) as Context?
+                    if (
+                        app!!.packageName == context!!.getPackageName() &&
+                            app!!.packageName == Application.getProcessName()
+                    ) {
+                        initialize(context!!)
+                    }
+                    result
+                },
+            )
+            intercept(
+                Instrumentation::class
+                    .java
+                    .compatibleDeclaredMethod(
+                        "callActivityOnCreate",
+                        Activity::class.java,
+                        Bundle::class.java,
+                    ),
+                Hooker { chain: Chain? ->
+                    val activity: Activity? = chain!!.getArg(0) as Activity?
+                    if (appearance == null) initialize(activity!!)
+                    if (appearance != null) appearance!!.prepare(activity!!)
+                    val result = chain!!.proceed()
+                    val host = appearance
+                    if (host != null) host.activityCreated(activity!!)
+                    else rememberActivity(activity!!)
+                    result
+                },
+            )
+            intercept(
+                Instrumentation::class
+                    .java
+                    .compatibleDeclaredMethod("callActivityOnResume", Activity::class.java),
+                Hooker { chain: Chain? ->
+                    val result = chain!!.proceed()
+                    val activity: Activity? = chain!!.getArg(0) as Activity?
+                    val host = appearance
+                    if (host == null) {
+                        rememberActivity(activity!!)
+                        initialize(activity)
+                    } else {
+                        host.window(activity!!.window)
+                        if (host.ugreen != null && host.dark()) DexSymbols.configure(host.context)
+                    }
+                    result
+                },
+            )
+            if (app == SupportedApp.SESAME) {
+                intercept(
+                    WebView::class.java.compatibleDeclaredMethod("loadUrl", String::class.java),
+                    Hooker { chain ->
+                        appearance?.prepareWebNavigation(chain!!.getThisObject() as WebView)
+                        chain!!.proceed()
+                    },
+                )
+            }
+            intercept(
+                Dialog::class.java.compatibleDeclaredMethod("show"),
+                Hooker { chain: Chain? ->
+                    val result = chain!!.proceed()
+                    if (appearance != null)
+                        appearance!!.window((chain!!.getThisObject() as Dialog).getWindow())
+                    result
+                },
+            )
+            intercept(
+                Resources::class
+                    .java
+                    .compatibleDeclaredMethod(
+                        "getDrawable",
+                        Int::class.javaPrimitiveType,
+                        Theme::class.java,
+                    ),
+                Hooker { chain: Chain? ->
+                    val result: Drawable? = chain!!.proceed() as Drawable?
+                    if (appearance == null || !appearance!!.dark()) return@Hooker result
+                    val resources = chain.getThisObject() as Resources
+                    val id = chain.getArg(0) as Int
+                    val host = appearance!!
+                    val drawable = host.ugreen?.drawable(resources, id, result) ?: result
+                    host.icons.map(resources, id, drawable)
+                },
+            )
+            installDrawableHook()
+            // Binding code can recolor a recycled row without a layout pass.
+            for (arg in
+                arrayOf<Class<*>?>(Int::class.javaPrimitiveType, ColorStateList::class.java)) {
+                intercept(
+                    TextView::class.java.compatibleDeclaredMethod("setTextColor", arg),
+                    Hooker { chain: Chain? ->
+                        val result = chain!!.proceed()
+                        if (appearance != null) appearance!!.style(chain!!.getThisObject() as View?)
+                        result
+                    },
+                )
+            }
+            // A list adapter can replace backgrounds or glyphs after layout without changing text.
+            // Only attached povo views are revisited; partially constructed views stay untouched.
+            intercept(
+                View::class.java.compatibleDeclaredMethod("onAttachedToWindow"),
+                Hooker { chain: Chain? ->
+                    val result = chain!!.proceed()
+                    val view: View? = chain!!.getThisObject() as View?
+                    if (appearance != null && appearance!!.nativeViews.profileContent(view))
+                        appearance!!.style(view)
+                    result
+                },
+            )
+            intercept(
+                View::class
+                    .java
+                    .compatibleDeclaredMethod("setBackgroundColor", Int::class.javaPrimitiveType),
+                Hooker { chain: Chain? ->
+                    val result = chain!!.proceed()
+                    restyleAttached(chain!!.getThisObject() as View)
+                    result
+                },
+            )
+            intercept(
+                View::class
+                    .java
+                    .compatibleDeclaredMethod("setBackgroundDrawable", Drawable::class.java),
+                Hooker { chain: Chain? ->
+                    val result = chain!!.proceed()
+                    restyleAttached(chain!!.getThisObject() as View)
+                    result
+                },
+            )
+            intercept(
+                View::class
+                    .java
+                    .compatibleDeclaredMethod(
+                        "setBackgroundTintList",
+                        ColorStateList::class.java,
+                    ),
+                Hooker { chain: Chain? ->
+                    val result = chain!!.proceed()
+                    restyleAttached(chain!!.getThisObject() as View)
+                    result
+                },
+            )
+            intercept(
+                ImageView::class
+                    .java
+                    .compatibleDeclaredMethod("setImageDrawable", Drawable::class.java),
+                Hooker { chain: Chain? ->
+                    val result = chain!!.proceed()
+                    restyleAttached(chain!!.getThisObject() as View)
+                    result
+                },
+            )
+            return true
+        } catch (unsupported: ReflectiveOperationException) {
+            removeHooks()
+            log(
+                6,
+                "DarkAppTools",
+                "Platform contract unavailable: " + unsupported.javaClass.getSimpleName(),
+            )
+            return false
+        }
+    }
+
+    private fun restyleAttached(view: View) {
+        if (app == SupportedApp.POVO && appearance != null && view.isAttachedToWindow())
+            appearance!!.style(view)
+    }
+
+    /*
+     * Vector permits hidden-API access in the scoped host; this is never called by the settings app.
+     */
+    @SuppressLint("SoonBlockedPrivateApi")
+    private fun installDrawableHook() {
+        try {
+            val implementation = DexSymbols.findClass("android.content.res.ResourcesImpl")
+            intercept(
+                implementation.compatibleDeclaredMethod(
+                    "loadDrawable",
+                    Resources::class.java,
+                    TypedValue::class.java,
+                    Int::class.javaPrimitiveType,
+                    Int::class.javaPrimitiveType,
+                    Theme::class.java,
+                ),
+                Hooker { chain: Chain? ->
+                    var result: Drawable? = chain!!.proceed() as Drawable?
+                    if (appearance == null || !appearance!!.dark()) return@Hooker result
+                    val resources: Resources? = chain!!.getArg(0) as Resources?
+                    val id: Int = chain!!.getArg(2) as Int
+                    val host = appearance!!
+                    result = host.artwork.map(resources!!, id, result)
+                    result = host.ugreen?.drawable(resources, id, result) ?: result
+                    host.icons.map(resources, id, result)
+                },
+            )
+        } catch (unavailable: ReflectiveOperationException) {
+            log(5, "DarkAppTools", "Using native view fallback for drawable colors")
+        }
+    }
+
+    private fun rememberActivity(activity: Activity) {
+        if (activity.packageName == app?.packageName) pendingActivity = WeakReference(activity)
+    }
+
+    private fun initialize(context: Context) {
+        firstUnlock.run(context) {
+            val host = context.applicationContext ?: context
+            if (app == SupportedApp.UGREEN) initializePrepared(host)
+            else DexSymbols.whenPrepared(host) { initializePrepared(host) }
+        }
+    }
+
+    private fun initializePrepared(context: Context) {
+        if (retired || appearance != null || app!!.packageName != context.getPackageName()) return
+        try {
+            val host = HostAppearance(context, app!!, ::observeSesameWebView)
+            appearance = host
+            if (host.dark()) {
+                if (app == SupportedApp.POVO) installListBinding(context.classLoader)
+                host.ugreen?.let {
+                    installUgreenHooks(host)
+                }
+                // Discovery can finish after the first activity is already drawing.
+                pendingActivity.get()?.takeUnless { it.isDestroyed || it.isFinishing }?.let { activity ->
+                    host.prepare(activity)
+                    host.activityCreated(activity)
+                }
+            }
+            pendingActivity.clear()
+        } catch (unavailable: Exception) {
+            if (app == SupportedApp.UGREEN) {
+                if (ugreenSettingsRetryScheduled || ugreenSettingsRetries == 3) return
+                if (ugreenSettingsRetries == 0) runCatching { ConfigurationAccess.request(context) }
+                ugreenSettingsRetryScheduled = true
+                main.postDelayed({
+                    ugreenSettingsRetryScheduled = false
+                    initializePrepared(context)
+                }, 250L shl ugreenSettingsRetries++)
+            } else {
+                runCatching { ConfigurationAccess.request(context) }
+            }
+            log(
+                5,
+                "DarkAppTools",
+                "Configuration access requested: " + unavailable.javaClass.getSimpleName(),
+            )
+        }
+    }
+
+    private fun installUgreenHooks(host: HostAppearance) {
+        val ugreen = host.ugreen ?: return
+        if (ugreenBindingQueued) return
+        ugreenBindingQueued = true
+        val context = host.context
+        val report: (String) -> Unit = { component ->
+            log(5, "DarkAppTools", "UGREEN appearance unavailable: " + component)
+        }
+        // The dashboard uses stable React contracts and can be themed before discovery.
+        ugreen.installReactHooks(context.classLoader, ::intercept, report)
+        DexSymbols.whenPrepared(context) {
+            if (retired || appearance !== host || !host.dark()) return@whenPrepared
+            ugreen.installProfileHooks(context, ::intercept, report)
+            ugreen.installAccountHooks(context.classLoader, ::intercept, report)
+            host.restoreRoots(host.exportRoots())
+        }
+    }
+
+    private fun observeSesameWebView(view: WebView) {
+        if (!sesameWebViews.add(view)) return
+        val callback = view.webViewClient.javaClass.getMethod(
+            "onPageFinished", WebView::class.java, String::class.java,
+        )
+        if (sesamePageCallbacks.add(callback)) {
+            intercept(callback, Hooker { chain ->
+                val result = chain!!.proceed()
+                val web = chain.getArg(0) as? WebView
+                if (web != null && web in sesameWebViews) SesameWebAppearance.apply(web)
+                result
+            })
+        }
+        // This also covers WebViews already showing a page when the module is hot-reloaded.
+        SesameWebAppearance.apply(view)
+    }
+
+    private fun installListBinding(loader: ClassLoader?) {
+        if (listBindingInstalled) return
+        try {
+            val adapter =
+                DexSymbols.findClass(
+                    PovoBindings.ADAPTER,
+                    false,
+                    loader,
+                )
+            for (method in adapter.getDeclaredMethods()) {
+                val parameters = method.getParameterTypes()
+                if (
+                    (method.compatibleName() != "bindViewHolder") ||
+                        parameters.size != 2 ||
+                        parameters[1] != Int::class.javaPrimitiveType ||
+                        method.returnType != Void.TYPE || Modifier.isStatic(method.modifiers) ||
+                        !Modifier.isPublic(method.modifiers) || !Modifier.isFinal(method.modifiers)
+                )
+                    continue
+                val itemView = parameters[0].compatibleField("itemView")
+                if (itemView.type != View::class.java || Modifier.isStatic(itemView.modifiers)) continue
+                // Run after the complete adapter binding, including offscreen prefetch/recycled
+                // rows.
+                // The reviewed host retains this public final method; its holder type is minified.
+                intercept(
+                    method,
+                    Hooker { chain: Chain? ->
+                        val result = chain!!.proceed()
+                        if (appearance != null)
+                            appearance!!.style(itemView.get(chain!!.getArg(0)) as View?)
+                        result
+                    },
+                )
+                listBindingInstalled = true
+                return
+            }
+            log(
+                5,
+                "DarkAppTools",
+                "List binding contract unavailable; using attached-view fallback",
+            )
+        } catch (unavailable: ReflectiveOperationException) {
+            log(
+                5,
+                "DarkAppTools",
+                "List binding contract unavailable; using attached-view fallback",
+            )
+        }
+    }
+
+    private fun intercept(method: Executable?, hooker: Hooker?) {
+        handles += hook(method!!).setId("dark-app-tools").setExceptionMode(ExceptionMode.PROTECTIVE)
+            .intercept { chain -> if (retired) chain.proceed() else hooker!!.intercept(chain) }
+    }
+
+    private fun removeHooks() {
+        handles.asReversed().forEach { it.unhook() }
+        handles.clear()
+    }
+}

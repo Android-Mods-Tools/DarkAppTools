@@ -68,7 +68,7 @@ Android rejects updates signed by a different certificate. Back up important app
 
 ## Migration from 0.2.x / Sesame UI Tools
 
-Version 0.3.0 and later use package `dev.ryuya.darkapps`. It is a separate app from `dev.ryuya.sesameui` used through 0.2.x, so settings must be migrated rather than installing directly over the old package.
+Version 0.3.0 and later use package `net.ryuya_dev.darkapps`. It is a separate app from `dev.ryuya.sesameui` used through 0.2.x, so settings must be migrated rather than installing directly over the old package.
 
 1. Install the new signed release APK. Keep the old version installed for now.
 2. Transfer each app's enabled state, theme, and the module's language. With root and ADB, the helper in the [migration guide (Japanese)](docs/migration.md) can back up, migrate, and verify settings. You can also reproduce the settings manually.

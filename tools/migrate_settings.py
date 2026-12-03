@@ -17,7 +17,7 @@ import uuid
 import xml.etree.ElementTree as ET
 
 OLD_PACKAGE = "dev.ryuya.sesameui"
-NEW_PACKAGE = "dev.ryuya.darkapps"
+NEW_PACKAGE = "net.ryuya_dev.darkapps"
 CERTIFICATE = "c2020a1338f2504d893b368edfb77b0ab76cedeb8016df42876439a1cc92acd6"
 FILES = {"appearance.xml": "appearance_sesame.xml", "appearance_povo.xml": "appearance_povo.xml"}
 

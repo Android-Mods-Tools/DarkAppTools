@@ -2,7 +2,7 @@
 
 ## 構成
 
-- インストールID・Java名前空間: `dev.ryuya.darkapps`。設定authorityは`${applicationId}.config`から生成し、実行時もBuildConfig.APPLICATION_IDを参照。
+- インストールID・Java名前空間: `net.ryuya_dev.darkapps`。設定authorityは`${applicationId}.config`から生成し、実行時もBuildConfig.APPLICATION_IDを参照。
 - 対象: `co.candyhouse.sesame2`、`com.kddi.kdla.jp`、`com.ugreen.aiot.connect` のメインプロセス
 - セサミ: versionName `3.0.266` / versionCode `906`（ネイティブ画面）と `951`（WebView版）
 - povo: versionName `1.71.0-JP` / versionCode `864`

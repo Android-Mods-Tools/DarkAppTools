@@ -23,7 +23,7 @@ def run(*args, capture=False):
 def validate(apk, tools):
     badging = run(tools / "aapt2", "dump", "badging", apk, capture=True).stdout
     if (
-        "name='dev.ryuya.darkapps'" not in badging
+        "name='net.ryuya_dev.darkapps'" not in badging
         or "minSdkVersion:'35'" not in badging
         or "targetSdkVersion:'37'" not in badging
     ):
@@ -34,10 +34,10 @@ def validate(apk, tools):
         tools / "aapt2", "dump", "xmltree", apk, "--file", "AndroidManifest.xml", capture=True
     ).stdout
     if ("io.github.libxposed.service.XposedProvider" not in manifest
-            or "dev.ryuya.darkapps.XposedService" not in manifest):
+            or "net.ryuya_dev.darkapps.XposedService" not in manifest):
         raise RuntimeError("Missing official API 102 app-side Binder provider")
 
-    if '"dev.ryuya.darkapps.config"' not in manifest or "dev.ryuya.sesameui" in manifest:
+    if '"net.ryuya_dev.darkapps.config"' not in manifest or "dev.ryuya.sesameui" in manifest:
         raise RuntimeError("Unexpected settings authority or legacy package reference")
     if any(
         word in manifest.lower()
@@ -52,7 +52,7 @@ def validate(apk, tools):
             raise RuntimeError("Expected API 102 module")
         if (
             archive.read(prefix + "java_init.list").decode().strip()
-            != "dev.ryuya.darkapps.HookEntry"
+            != "net.ryuya_dev.darkapps.HookEntry"
         ):
             raise RuntimeError("Unexpected module entry")
         if (

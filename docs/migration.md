@@ -1,6 +1,6 @@
-# 0.3系への設定移行
+# 旧Sesame UIからの設定移行
 
-0.3系は`dev.ryuya.darkapps`です。旧ID`dev.ryuya.sesameui`からは別アプリとして移行します。署名済みAPKだけを使用し、確認が終わるまで旧版を残してください。
+現在の配布IDは `net.ryuya_dev.darkapps` です。旧ID`dev.ryuya.sesameui`からは別アプリとして移行します。署名済みAPKだけを使用し、確認が終わるまで旧版を残してください。
 
 ## ADBとrootで移す場合
 
