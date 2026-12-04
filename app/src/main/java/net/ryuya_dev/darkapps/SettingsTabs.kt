@@ -59,7 +59,8 @@ constructor(
         body.setOrientation(LinearLayout.VERTICAL)
         val padding = Math.round(20 * context.getResources().getDisplayMetrics().density)
         body.setPadding(padding, padding, padding, padding)
-        scroll.addView(body)
+        val contentWidth = if (context.resources.configuration.screenWidthDp >= 680) padding * 32 else -1
+        scroll.addView(body, FrameLayout.LayoutParams(contentWidth, -2, android.view.Gravity.CENTER_HORIZONTAL))
         pages.add(scroll)
         val restoreY = if (saved == null) 0 else saved.getInt("page_scroll_" + index, 0)
         pendingScrolls.add(if (restoreY > 0) restoreY else null)

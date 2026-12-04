@@ -122,8 +122,8 @@ class MainActivity : AppCompatActivity() {
                 changed(app)
             },
         )
-        val theme = card(page, false)
-        theme.addView(text(R.string.appearance, true))
+        val theme = group(page)
+        theme.addView(sectionHeading(R.string.appearance))
         val choices = RadioGroup(this)
         val mode = ThemeChoice.valid(prefs!!.getString("mode", ThemeChoice.SYSTEM))
         val values = arrayOf<String?>(ThemeChoice.SYSTEM, ThemeChoice.DARK, ThemeChoice.LIGHT)
@@ -149,8 +149,8 @@ class MainActivity : AppCompatActivity() {
         val restart = text(R.string.restart_note, false)
         restart.setPadding(0, dp(8), 0, dp(2))
         theme.addView(restart)
-        val sample = card(page, false)
-        sample.addView(text(R.string.preview_title, true))
+        val sample = group(page)
+        sample.addView(sectionHeading(R.string.preview_title))
         section.preview = MaterialCardView(this)
         section.preview!!.setRadius(dp(20).toFloat())
         section.preview!!.setCardElevation(0f)
@@ -164,8 +164,8 @@ class MainActivity : AppCompatActivity() {
         sample.addView(section.preview, size)
         sample.addView(text(R.string.preview_note, false))
         updatePreview(app)
-        val state = card(page, false)
-        state.addView(text(R.string.status_title, true))
+        val state = group(page)
+        state.addView(sectionHeading(R.string.status_title))
         section.status = text(R.string.status_waiting, false)
         section.status!!.setTextAppearance(
             com.google.android.material.R.style.TextAppearance_Material3_BodyLarge,
@@ -364,6 +364,15 @@ class MainActivity : AppCompatActivity() {
         val layout = LinearLayout(this)
         layout.setOrientation(LinearLayout.VERTICAL)
         return layout
+    }
+
+    private fun group(parent: LinearLayout): LinearLayout = vertical().apply {
+        setPadding(dp(4), dp(4), dp(4), dp(12))
+        parent.addView(this, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+    }
+
+    private fun sectionHeading(label: Int): MaterialTextView = text(label, true).apply {
+        setTextColor(MaterialColors.getColor(this, androidx.appcompat.R.attr.colorPrimary))
     }
 
     private fun card(parent: LinearLayout, primary: Boolean): LinearLayout {
