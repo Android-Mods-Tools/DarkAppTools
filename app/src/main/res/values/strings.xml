@@ -30,7 +30,7 @@
     <string name="status_dark">Dark appearance is active</string>
     <string name="status_light">Using the original light appearance</string>
     <string name="status_disabled">Appearance customization is off</string>
-    <string name="status_blocked">Crash protection stopped the appearance changes. Reset protection, then reopen this app.</string>
+    <string name="status_blocked">Crash protection stopped the appearance changes. Tap Clear protection, then reopen the target app.</string>
     <string name="status_unsupported">This app version is not supported. Its original appearance is retained.</string>
     <string name="status_error">Repeated appearance errors stopped the changes. Reopen the target app to retry.</string>
     <string name="open_target">Open %1$s</string>
@@ -42,7 +42,7 @@
     <string name="compatibility_body">Requires Android 15 or later and a framework with API 102, such as Vector or NPatch. The povo 1.71.0-JP and 1.72.0-JP rendering contracts have been verified. Host versions with incompatible rendering retain their original appearance. Web content also depends on Android System WebView and the page.</string>
     <string name="privacy_body">Only appearance preferences are stored. This module has no network permission. It does not add device actions, purchases or contract changes, or access device keys or contract data. Unofficial; not affiliated with CANDY HOUSE or KDDI.</string>
     <string name="guard_title">Crash protection</string>
-    <string name="guard_body">Appearance changes stop separately for each app after three confirmed crashes within two minutes. Normal exits and manual reloads do not count. Reset protection from that app’s tab.</string>
+    <string name="guard_body">Appearance changes stop separately for each app after three confirmed crashes within two minutes. Normal exits and manual reloads do not count. To resume, tap Clear protection in that app’s tab.</string>
     <string name="guard_reset">Clear protection</string>
     <string name="github">Source on GitHub</string>
     <string name="language">Language</string>

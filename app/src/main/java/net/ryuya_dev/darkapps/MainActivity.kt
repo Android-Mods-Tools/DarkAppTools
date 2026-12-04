@@ -101,9 +101,19 @@ class MainActivity : AppCompatActivity() {
         enabled.setId(View.generateViewId())
         enabled.setText(getString(R.string.enabled, getString(app.title)))
         enabled.setMinHeight(dp(56))
+        enabled.setTextAppearance(
+            com.google.android.material.R.style.TextAppearance_Material3_TitleMedium,
+        )
+        enabled.setTextColor(
+            MaterialColors.getColor(
+                this,
+                com.google.android.material.R.attr.colorOnPrimaryContainer,
+                "DarkAppTools",
+            ),
+        )
         enabled.setChecked(prefs!!.getBoolean("enabled", true))
         master.addView(enabled, android.widget.LinearLayout.LayoutParams(-1, -2))
-        master.addView(text(R.string.enabled_note, false))
+        master.addView(text(R.string.enabled_note, false, onPrimary = true))
         enabled.setOnCheckedChangeListener(
             android.widget.CompoundButton.OnCheckedChangeListener {
                 button: CompoundButton?,
@@ -136,7 +146,9 @@ class MainActivity : AppCompatActivity() {
                 changed(app)
             },
         )
-        theme.addView(text(R.string.restart_note, false))
+        val restart = text(R.string.restart_note, false)
+        restart.setPadding(0, dp(8), 0, dp(2))
+        theme.addView(restart)
         val sample = card(page, false)
         sample.addView(text(R.string.preview_title, true))
         section.preview = MaterialCardView(this)
@@ -155,7 +167,18 @@ class MainActivity : AppCompatActivity() {
         val state = card(page, false)
         state.addView(text(R.string.status_title, true))
         section.status = text(R.string.status_waiting, false)
-        section.status!!.setPadding(0, dp(12), 0, dp(12))
+        section.status!!.setTextAppearance(
+            com.google.android.material.R.style.TextAppearance_Material3_BodyLarge,
+        )
+        section.status!!.setTextColor(
+            MaterialColors.getColor(
+                this,
+                com.google.android.material.R.attr.colorOnSurface,
+                "DarkAppTools",
+            ),
+        )
+        section.status!!.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE)
+        section.status!!.setPadding(0, dp(4), 0, dp(8))
         state.addView(section.status)
         val open = button(R.string.open_target)
         open.setText(getString(R.string.open_target, getString(app.title)))
@@ -166,7 +189,7 @@ class MainActivity : AppCompatActivity() {
                 else Toast.makeText(this, R.string.not_installed, Toast.LENGTH_SHORT).show()
             },
         )
-        state.addView(open, android.widget.LinearLayout.LayoutParams(-1, -2))
+        state.addView(open, buttonSize())
         val info = button(R.string.app_info)
         info.setOnClickListener(
             android.view.View.OnClickListener { v: View? ->
@@ -178,7 +201,7 @@ class MainActivity : AppCompatActivity() {
                 )
             },
         )
-        state.addView(info, android.widget.LinearLayout.LayoutParams(-1, -2))
+        state.addView(info, buttonSize())
         val reset = button(R.string.guard_reset)
         reset.setOnClickListener(
             android.view.View.OnClickListener { v: View? ->
@@ -186,7 +209,7 @@ class MainActivity : AppCompatActivity() {
                 changed(app)
             },
         )
-        state.addView(reset, android.widget.LinearLayout.LayoutParams(-1, -2))
+        state.addView(reset, buttonSize())
     }
 
     private fun changed(app: SupportedApp) {
@@ -220,6 +243,7 @@ class MainActivity : AppCompatActivity() {
                 },
                 true,
             )
+        title.setAccessibilityHeading(false)
         title.setTextColor(if (dark) DarkPalette.TEXT else -0xe8dcd9)
         section!!.previewBody!!.addView(title)
         val subtitle =
@@ -274,6 +298,16 @@ class MainActivity : AppCompatActivity() {
         app.addView(version)
         val number = MaterialTextView(this)
         number.setText(BuildConfig.VERSION_NAME)
+        number.setTextAppearance(
+            com.google.android.material.R.style.TextAppearance_Material3_LabelLarge,
+        )
+        number.setTextColor(
+            MaterialColors.getColor(
+                this,
+                com.google.android.material.R.attr.colorOnSurfaceVariant,
+                "DarkAppTools",
+            ),
+        )
         app.addView(number)
         app.addView(text(R.string.privacy_body, false))
         val source = button(R.string.github)
@@ -287,14 +321,14 @@ class MainActivity : AppCompatActivity() {
                 )
             },
         )
-        app.addView(source)
+        app.addView(source, buttonSize())
         val licenses = button(R.string.legal_title)
         licenses.setOnClickListener(
             android.view.View.OnClickListener { v: View? ->
                 startActivity(Intent(this, LicensesActivity::class.java))
             },
         )
-        app.addView(licenses)
+        app.addView(licenses, buttonSize())
     }
 
     private fun refreshStatus(app: SupportedApp) {
@@ -354,15 +388,27 @@ class MainActivity : AppCompatActivity() {
         return body
     }
 
-    private fun text(label: Int, title: Boolean): MaterialTextView {
+    private fun text(label: Int, title: Boolean, onPrimary: Boolean = false): MaterialTextView {
         val view = MaterialTextView(this)
         view.setText(label)
         view.setTextAppearance(
             if (title) com.google.android.material.R.style.TextAppearance_Material3_TitleMedium
             else com.google.android.material.R.style.TextAppearance_Material3_BodyMedium,
         )
-        view.setLineSpacing(dp(3).toFloat(), 1f)
-        view.setPadding(0, dp(6), 0, dp(6))
+        view.setTextColor(
+            MaterialColors.getColor(
+                this,
+                when {
+                    onPrimary -> com.google.android.material.R.attr.colorOnPrimaryContainer
+                    title -> com.google.android.material.R.attr.colorOnSurface
+                    else -> com.google.android.material.R.attr.colorOnSurfaceVariant
+                },
+                "DarkAppTools",
+            ),
+        )
+        if (title) view.setAccessibilityHeading(true)
+        view.setLineSpacing(dp(2).toFloat(), 1f)
+        view.setPadding(0, if (title) dp(4) else dp(2), 0, if (title) dp(4) else dp(6))
         return view
     }
 
@@ -375,7 +421,14 @@ class MainActivity : AppCompatActivity() {
             )
         view.setText(label)
         view.setMinHeight(dp(48))
+        view.setMinimumHeight(dp(48))
         return view
+    }
+
+    private fun buttonSize(): LinearLayout.LayoutParams {
+        val size = LinearLayout.LayoutParams(-1, -2)
+        size.topMargin = dp(8)
+        return size
     }
 
     private fun dp(value: Int): Int {

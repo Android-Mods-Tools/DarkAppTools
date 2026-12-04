@@ -30,7 +30,7 @@
     <string name="status_dark">ダーク表示を適用中</string>
     <string name="status_light">元のライト表示で動作中</string>
     <string name="status_disabled">表示の変更はOFFです</string>
-    <string name="status_blocked">クラッシュ保護により停止しました。保護を解除して対象アプリを開き直してください。</string>
+    <string name="status_blocked">クラッシュ保護により停止しました。「保護を解除」を押してから対象アプリを開き直してください。</string>
     <string name="status_unsupported">このバージョンには未対応です。元の表示を維持します。</string>
     <string name="status_error">表示の変更中にエラーが続いたため停止しました。対象アプリを開き直して再試行してください。</string>
     <string name="open_target">%1$sを開く</string>
@@ -42,7 +42,7 @@
     <string name="compatibility_body">Android 15以降、VectorまたはNPatchなどAPI 102対応のフレームワークで使えます。povo 1.71.0-JPと1.72.0-JPの描画を確認しています。対象アプリの描画処理を確認できない場合は元の表示を使います。Web画面の配色はAndroid System WebViewとページ側の対応にも依存します。</string>
     <string name="privacy_body">保存するのは表示設定だけです。通信権限はなく、機器の鍵情報・契約情報へのアクセスや機器操作・購入・契約の変更を追加しません。CANDY HOUSEやKDDIとは関係のない非公式アプリです。</string>
     <string name="guard_title">クラッシュ保護</string>
-    <string name="guard_body">各アプリで2分以内にクラッシュが3回確認された場合、そのアプリの表示変更を停止します。通常の終了や手動の再読み込みは数えません。保護の解除は各アプリのタブから行えます。</string>
+    <string name="guard_body">各アプリで2分以内にクラッシュが3回確認された場合、そのアプリの表示変更を停止します。通常の終了や手動の再読み込みは数えません。再開するには、各アプリのタブで「保護を解除」を押してください。</string>
     <string name="guard_reset">保護を解除</string>
     <string name="github">GitHubでソースを見る</string>
     <string name="language">言語</string>
