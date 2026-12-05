@@ -364,6 +364,14 @@ class HookEntry : XposedModule() {
             pendingActivity.get()?.takeUnless { it.isDestroyed || it.isFinishing }?.let { activity ->
                 host.prepare(activity)
                 host.activityCreated(activity)
+                if (app == SupportedApp.SESAME && host.dark()) {
+                    // A WebView created before the URI grant keeps its light color scheme.
+                    // Recreate only this first activity so the new WebView reads the dark theme.
+                    main.post {
+                        if (!retired && !activity.isDestroyed && !activity.isFinishing)
+                            activity.recreate()
+                    }
+                }
             }
             pendingActivity.clear()
         } catch (unavailable: Exception) {
