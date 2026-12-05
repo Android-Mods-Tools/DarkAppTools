@@ -7,6 +7,7 @@ import org.luckypray.dexkit.DexKitBridge
 
 internal object SesameBindings {
     const val WEB_CLIENT = "sesame.web.client"
+    const val APPEARANCE_STATE = "sesame.appearance.state"
     private const val WEB_VIEW = "android.webkit.WebView"
     private const val CLIENT = "android.webkit.WebViewClient"
 
@@ -39,7 +40,21 @@ internal object SesameBindings {
                     } != null
                 }.toList()
             val client = clients.singleOrNull() ?: return@use null
-            mapOf("C:$WEB_CLIENT" to client.name)
+            val result = linkedMapOf("C:$WEB_CLIENT" to client.name)
+            // Newer Sesame builds apply their own light system-bar flags after onCreate.
+            // Identify the appearance value from its semantic string, then verify the
+            // activity has exactly one public setter accepting it. No obfuscated name is kept.
+            val state = bridge.findClass {
+                matcher { usingStrings("AppAppearance(dark=") }
+            }.singleOrNull()
+            if (state != null && home.methods.count { method ->
+                    method.paramTypeNames == listOf(state.name) &&
+                        method.returnTypeName == "void" &&
+                        Modifier.isPublic(method.modifiers) &&
+                        !Modifier.isStatic(method.modifiers)
+                } == 1
+            ) result["C:$APPEARANCE_STATE"] = state.name
+            result
         }
     }
 }

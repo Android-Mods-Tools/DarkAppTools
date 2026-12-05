@@ -21,6 +21,7 @@ import android.widget.ImageView
 import android.widget.TextView
 import net.ryuya_dev.darkapps.compat.DexSymbols
 import net.ryuya_dev.darkapps.compat.PovoBindings
+import net.ryuya_dev.darkapps.compat.SesameBindings
 import net.ryuya_dev.darkapps.compat.compatibleDeclaredMethod
 import net.ryuya_dev.darkapps.compat.compatibleField
 import net.ryuya_dev.darkapps.compat.compatibleName
@@ -48,6 +49,7 @@ class HookEntry : XposedModule() {
     private var installed: Boolean = false
     private var app: SupportedApp? = null
     private var listBindingInstalled: Boolean = false
+    private var sesameAppearanceInstalled = false
     private var pendingActivity = WeakReference<Activity>(null)
     private val main = Handler(Looper.getMainLooper())
     private val handles = ArrayList<HookHandle>()
@@ -351,6 +353,12 @@ class HookEntry : XposedModule() {
             appearance = host
             if (host.dark()) {
                 if (app == SupportedApp.POVO) installListBinding(context.classLoader)
+                if (app == SupportedApp.SESAME) {
+                    DexSymbols.whenPrepared(context, requireProof = true) {
+                        if (!retired && appearance === host && host.dark())
+                            installSesameAppearanceBinding(context.classLoader)
+                    }
+                }
                 host.ugreen?.let {
                     installUgreenHooks(host)
                 }
@@ -414,6 +422,31 @@ class HookEntry : XposedModule() {
         }
         // This also covers WebViews already showing a page when the module is hot-reloaded.
         SesameWebAppearance.apply(view)
+    }
+
+    private fun installSesameAppearanceBinding(loader: ClassLoader?) {
+        if (sesameAppearanceInstalled ||
+            !DexSymbols.provenClass(loader, SesameBindings.APPEARANCE_STATE)) return
+        try {
+            val state = DexSymbols.findClass(SesameBindings.APPEARANCE_STATE, loader)
+            val activity = DexSymbols.findClass("co.candyhouse.app.SesameActivity", loader)
+            val setters = activity.declaredMethods.filter { method ->
+                method.parameterTypes.contentEquals(arrayOf(state)) &&
+                    method.returnType == Void.TYPE && Modifier.isPublic(method.modifiers) &&
+                    !Modifier.isStatic(method.modifiers)
+            }
+            if (setters.size != 1) return
+            intercept(setters.single(), Hooker { chain ->
+                val result = chain!!.proceed()
+                val current = appearance
+                if (current?.dark() == true)
+                    current.window((chain.getThisObject() as Activity).window)
+                result
+            })
+            sesameAppearanceInstalled = true
+        } catch (unavailable: ReflectiveOperationException) {
+            log(5, "DarkAppTools", "Sesame appearance binding unavailable")
+        }
     }
 
     private fun installListBinding(loader: ClassLoader?) {
