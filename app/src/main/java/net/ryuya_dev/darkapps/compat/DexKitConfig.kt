@@ -18,7 +18,7 @@ internal object DexKitConfig {
         )
     val KNOWN_VERSIONS =
         mapOf(
-            "co.candyhouse.sesame2" to setOf(906L, 951L),
+            "co.candyhouse.sesame2" to setOf(906L, 951L, 956L),
             "com.kddi.kdla.jp" to setOf(864L),
             "com.ugreen.aiot.connect" to setOf(69L),
         )

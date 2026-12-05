@@ -55,7 +55,7 @@ enum class SupportedApp(
     }
 
     fun usesWebAppearance(versionCode: Long, versionName: String?): Boolean =
-        this == SESAME && versionCode == 951L && versionName == "3.0.266"
+        this == SESAME && versionCode in setOf(951L, 956L) && versionName == "3.0.266"
 
     fun uri(): Uri? {
         return ConfigProvider.URI!!.buildUpon().appendPath(key).build()
