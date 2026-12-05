@@ -22,6 +22,8 @@ class SupportedAppTest {
     fun reviewedSesameWebBuildUsesItsOwnAppearance() {
         assertTrue(SupportedApp.SESAME.accepts(951, "3.0.266"))
         assertTrue(SupportedApp.SESAME.usesWebAppearance(951, "3.0.266"))
+        assertTrue(SupportedApp.SESAME.accepts(956, "3.0.266"))
+        assertTrue(SupportedApp.SESAME.usesWebAppearance(956, "3.0.266"))
         assertFalse(SupportedApp.SESAME.usesWebAppearance(906, "3.0.266"))
         assertFalse(SupportedApp.SESAME.accepts(952, "3.0.266"))
         assertFalse(SupportedApp.SESAME.accepts(951, "3.0.267"))
