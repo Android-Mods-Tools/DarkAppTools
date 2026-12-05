@@ -45,7 +45,8 @@ internal object SesameBindings {
             val result = linkedMapOf("C:$WEB_CLIENT" to client.name)
             // Newer Sesame builds apply their own light system-bar flags after onCreate.
             // Identify the appearance value from its semantic string, then verify the
-            // activity has exactly one public setter accepting it. No obfuscated name is kept.
+            // activity has exactly one public appearance application accepting it. The
+            // method queries the decor view before applying system-bar appearance flags.
             val states = bridge.findClass {
                 matcher { usingStrings("AppAppearance(dark=") }
             }
@@ -56,9 +57,7 @@ internal object SesameBindings {
                         Modifier.isPublic(method.modifiers) &&
                         !Modifier.isStatic(method.modifiers) &&
                         method.invokes.any { it.declaredClassName == "android.view.Window" &&
-                            it.name == "setStatusBarColor" } &&
-                        method.invokes.any { it.declaredClassName == "android.view.Window" &&
-                            it.name == "setNavigationBarColor" }
+                            it.name == "getDecorView" }
                 }
             Log.i("DarkAppTools", "Sesame DexKit appearance candidates=" + states.size +
                 " barWriters=" + setters.size + " home=" + home.name)
