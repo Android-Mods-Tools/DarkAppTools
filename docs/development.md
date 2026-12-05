@@ -92,6 +92,8 @@ versionCode `951`と`956`では、ダーク設定を確認してAndroidのダー
 
 モジュール更新直後は、Androidによる設定ProviderのURI権限再付与がセサミの最初のActivity生成より遅れる場合がある。初期化を短時間だけ再試行し、権限取得後に外観メソッドを再適用する。既にライト設定で生成されたWebViewがある場合は最初のActivityだけ再生成し、新しいWebViewへダーク設定を渡す。Galaxyのセサミ`956`では、`adb install --no-incremental -r`によるAPK全体の更新直後の初回起動で、本文・上下バーとも暗色を確認した。実機のインストール済みAPKと配布APKのSHA-256も一致した。エミュレーターでは同版のAPK・分割APKを導入したが、Vectorがないためフック描画は実機で検証した。
 
+`956`のWebView本文の実測背景色は`#242428`で、以前のステータスバー色`#14191c`と境界が見えていた。セサミのWeb版`956`に限ってウィンドウと純正外観値の背景色を`#242428`へ合わせた。更新直後の最初のプロセスでは旧色が残ったが、次のコールド起動では画面上端と本文の画素値がともに`(36,36,40)`で一致した。
+
 ## セサミの検索ヘッダー
 
 3.0.266の`fg_devicelist.xml`では、`appBarLayout`が白背景のAppBarLayout、`searchEditText`が角丸のEditTextです。AppBarLayoutはXMLのColorDrawableをMaterialの独自形状に置き換えるため、通常のDrawable変換だけでは白い帯が残りました。確認済みのIDに限りViewの公開backgroundTintListで塗り色を指定し、形状・角丸・スクロールフラグは維持します。検索欄は面色・ヒント・単色の虫眼鏡を個別の役割で調整します。機器操作APIは対象外です。
