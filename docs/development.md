@@ -90,6 +90,8 @@ versionCode `951`と`956`では、ダーク設定を確認してAndroidのダー
 
 `956`では`SesameActivity`が純正のライト設定からシステムバーの表示属性を再指定する。端末上のAPKで、外観値クラスの`AppAppearance(dark=`文字列と、外観値を受け取り`Window.getDecorView()`を呼ぶメソッドを確認した。更新版ではDexKitで両者を一意に探索し、既知の`956`に限りAPKで確認したメソッド名を代替として使う。アプリが外観を再指定した直後に上下バーへ選択中の配色を再適用する。起動画面にはセサミ自身の`SplashDark`スタイルを指定し、次の起動から反映する。未知の版では証拠が一意に揃わない限りフックしない。
 
+モジュール更新直後は、Androidによる設定ProviderのURI権限再付与がセサミの最初のActivity生成より遅れる場合がある。初期化を短時間だけ再試行し、権限取得後に外観メソッドを再適用する。既にライト設定で生成されたWebViewがある場合は最初のActivityだけ再生成し、新しいWebViewへダーク設定を渡す。Galaxyのセサミ`956`では、`adb install --no-incremental -r`によるAPK全体の更新直後の初回起動で、本文・上下バーとも暗色を確認した。実機のインストール済みAPKと配布APKのSHA-256も一致した。エミュレーターでは同版のAPK・分割APKを導入したが、Vectorがないためフック描画は実機で検証した。
+
 ## セサミの検索ヘッダー
 
 3.0.266の`fg_devicelist.xml`では、`appBarLayout`が白背景のAppBarLayout、`searchEditText`が角丸のEditTextです。AppBarLayoutはXMLのColorDrawableをMaterialの独自形状に置き換えるため、通常のDrawable変換だけでは白い帯が残りました。確認済みのIDに限りViewの公開backgroundTintListで塗り色を指定し、形状・角丸・スクロールフラグは維持します。検索欄は面色・ヒント・単色の虫眼鏡を個別の役割で調整します。機器操作APIは対象外です。
