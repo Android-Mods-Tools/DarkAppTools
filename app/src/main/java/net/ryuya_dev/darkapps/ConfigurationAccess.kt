@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.pm.PackageManager.NameNotFoundException
 import android.app.BroadcastOptions
 import android.net.Uri
+import android.util.Log
 import kotlin.jvm.JvmStatic
 
 /* A narrow URI grant also makes the preferences provider visible to the scoped app. */
@@ -30,9 +31,14 @@ object ConfigurationAccess {
                 dexkitUri,
                 Intent.FLAG_GRANT_READ_URI_PERMISSION,
             )
+            if (app == SupportedApp.SESAME)
+                Log.i("DarkAppTools", "Sesame configuration URI grant issued")
         } catch (unavailable: NameNotFoundException) {
             // One supported app may be absent while the others remain available.
-        } catch (unavailable: SecurityException) {}
+            if (app == SupportedApp.SESAME) Log.w("DarkAppTools", "Sesame package not visible", unavailable)
+        } catch (unavailable: SecurityException) {
+            if (app == SupportedApp.SESAME) Log.w("DarkAppTools", "Sesame URI grant denied", unavailable)
+        }
     }
 
     internal fun request(context: Context) {
