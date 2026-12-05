@@ -435,7 +435,9 @@ class HookEntry : XposedModule() {
                 // fallback exact-version scoped if semantic DexKit discovery is unavailable.
                 val info = host.context.packageManager.getPackageInfo(host.app.packageName, 0)
                 if (info.longVersionCode != 956L || info.versionName != "3.0.266") return
-                DexSymbols.findClass("defpackage.g8", loader)
+                // JADX prints classes in the default DEX package as "defpackage";
+                // the actual descriptor in v956 is Lg8;.
+                DexSymbols.findClass("g8", loader)
             }
             val activity = DexSymbols.findClass("co.candyhouse.app.SesameActivity", loader)
             val setters = activity.declaredMethods.filter { method ->
@@ -454,7 +456,8 @@ class HookEntry : XposedModule() {
             sesameAppearanceInstalled = true
             log(4, "DarkAppTools", "Sesame appearance system-bar binding installed")
         } catch (unavailable: ReflectiveOperationException) {
-            log(5, "DarkAppTools", "Sesame appearance binding unavailable")
+            log(5, "DarkAppTools", "Sesame appearance binding unavailable: " +
+                unavailable.javaClass.simpleName + ": " + unavailable.message)
         }
     }
 
