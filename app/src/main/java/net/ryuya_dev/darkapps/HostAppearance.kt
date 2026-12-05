@@ -37,6 +37,7 @@ class HostAppearance(
     private var failures: Int = 0
     private var version: String? = null
     private var webAppearance = false
+    private var sesameWeb956 = false
     private var guard: CrashGuard? = null
 
     init {
@@ -56,6 +57,7 @@ class HostAppearance(
     private fun initializeAppearance(context: Context, app: SupportedApp) {
         val packageInfo = context.getPackageManager().getPackageInfo(app.packageName, 0)
         version = packageInfo.versionName
+        sesameWeb956 = app == SupportedApp.SESAME && packageInfo.longVersionCode == 956L
         webAppearance = app.usesWebAppearance(packageInfo.longVersionCode, version) ||
             (app == SupportedApp.SESAME && DexSymbols.provenClass(context.classLoader, SesameBindings.WEB_CLIENT))
         var enabled: Boolean = false
@@ -168,7 +170,9 @@ class HostAppearance(
         if (!dark || window == null) return
         if (app == SupportedApp.SESAME)
             window.setBackgroundDrawable(ColorDrawable(DarkPalette.BACKGROUND))
-        window.setStatusBarColor(DarkPalette.BACKGROUND)
+        window.setStatusBarColor(
+            if (sesameWeb956) SesameAppearance.WEB_PAGE_BACKGROUND else DarkPalette.BACKGROUND
+        )
         window.setNavigationBarColor(DarkPalette.BACKGROUND)
         window.setStatusBarContrastEnforced(false)
         window.setNavigationBarContrastEnforced(false)

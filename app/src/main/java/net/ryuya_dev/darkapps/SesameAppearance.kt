@@ -7,6 +7,11 @@ import android.widget.TextView
 
 /* Reviewed Sesame search header; tint existing shapes without changing scrolling or geometry. */
 class SesameAppearance {
+    companion object {
+        // The Sesame 3.0.266 WebView page background, verified from the rendered device screen.
+        const val WEB_PAGE_BACKGROUND: Int = -0xdbdbd8 // #242428
+    }
+
     fun surface(view: View) {
         val name: String?
         try {
