@@ -476,6 +476,17 @@ class HookEntry : XposedModule() {
                 result
             })
             sesameAppearanceInstalled = true
+            // If the settings grant arrived after onCreate, Sesame has already painted its
+            // root with the light appearance. Replay the reviewed presentation method once.
+            pendingActivity.get()?.takeUnless { it.isDestroyed || it.isFinishing }
+                ?.takeIf { activity.isInstance(it) }?.let { shown ->
+                    val prefs = shown.getSharedPreferences("appearance", 0)
+                    val cover = if (prefs.contains("cover")) prefs.getInt("cover", 0) else null
+                    val adapted = constructor.newInstance(
+                        true, DarkPalette.BACKGROUND, DarkPalette.BACKGROUND, cover,
+                    )
+                    setters.single().invoke(shown, adapted)
+                }
             log(4, "DarkAppTools", "Sesame appearance system-bar binding installed")
         } catch (unavailable: ReflectiveOperationException) {
             log(5, "DarkAppTools", "Sesame appearance binding unavailable: " +
