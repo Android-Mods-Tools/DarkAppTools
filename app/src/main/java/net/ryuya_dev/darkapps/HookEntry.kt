@@ -58,17 +58,15 @@ class HookEntry : XposedModule() {
     private val sesamePageCallbacks = mutableSetOf<Method>()
     private var reconnectState: Array<*>? = null
     private var ugreenBindingQueued = false
-    private var ugreenSettingsRetries = 0
-    private var ugreenSettingsRetryScheduled = false
+    private var settingsRetries = 0
+    private var settingsRetryScheduled = false
     @Volatile private var retired = false
 
     override fun onPackageReady(param: PackageReadyParam) {
         if (installed || (SupportedApp.find(param.getPackageName()).also { app = it }) == null)
             return
         installed = true
-        val hooked = installHooks(initial = true)
-        if (app == SupportedApp.SESAME)
-            Log.i("DarkAppTools", "Sesame package ready hooks=$hooked version=${BuildConfig.VERSION_CODE}")
+        installHooks(initial = true)
     }
 
     override fun onHotReloading(param: HotReloadingParam): Boolean {
@@ -123,7 +121,7 @@ class HookEntry : XposedModule() {
                     log(4, "DarkAppTools", "ONEUI_MODS_HOT_RELOAD package=${BuildConfig.APPLICATION_ID} " +
                         "version=${BuildConfig.VERSION_CODE} pid=${Process.myPid()}")
                 }
-                reattach(3)
+                reattach(10)
             }
             if (supported == SupportedApp.UGREEN) attach()
             else DexSymbols.whenPrepared(host, requireProof = true, action = attach)
@@ -342,14 +340,10 @@ class HookEntry : XposedModule() {
     }
 
     private fun initialize(context: Context) {
-        if (app == SupportedApp.SESAME) Log.i("DarkAppTools", "Sesame initialization entered")
         firstUnlock.run(context) {
             val host = context.applicationContext ?: context
             if (app == SupportedApp.UGREEN) initializePrepared(host)
-            else DexSymbols.whenPrepared(host) {
-                if (app == SupportedApp.SESAME) Log.i("DarkAppTools", "Sesame binding gate released")
-                initializePrepared(host)
-            }
+            else DexSymbols.whenPrepared(host) { initializePrepared(host) }
         }
     }
 
@@ -358,35 +352,31 @@ class HookEntry : XposedModule() {
         try {
             val host = HostAppearance(context, app!!, ::observeSesameWebView)
             appearance = host
-            if (app == SupportedApp.SESAME)
-                Log.i("DarkAppTools", "Sesame host appearance dark=${host.dark()}")
             if (host.dark()) {
                 if (app == SupportedApp.POVO) installListBinding(context.classLoader)
                 if (app == SupportedApp.SESAME) installSesameAppearanceBinding(host)
                 host.ugreen?.let {
                     installUgreenHooks(host)
                 }
-                // Discovery can finish after the first activity is already drawing.
-                pendingActivity.get()?.takeUnless { it.isDestroyed || it.isFinishing }?.let { activity ->
-                    host.prepare(activity)
-                    host.activityCreated(activity)
-                }
+            }
+            // Discovery or URI access can finish after the first activity is already drawing.
+            // The launch theme must also be restored when the selected appearance is light.
+            pendingActivity.get()?.takeUnless { it.isDestroyed || it.isFinishing }?.let { activity ->
+                host.prepare(activity)
+                host.activityCreated(activity)
             }
             pendingActivity.clear()
         } catch (unavailable: Exception) {
-            if (app == SupportedApp.SESAME)
+            if (app == SupportedApp.SESAME && settingsRetries == 0)
                 Log.w("DarkAppTools", "Sesame initialization failed", unavailable)
-            if (app == SupportedApp.UGREEN) {
-                if (ugreenSettingsRetryScheduled || ugreenSettingsRetries == 3) return
-                if (ugreenSettingsRetries == 0) runCatching { ConfigurationAccess.request(context) }
-                ugreenSettingsRetryScheduled = true
-                main.postDelayed({
-                    ugreenSettingsRetryScheduled = false
-                    initializePrepared(context)
-                }, 250L shl ugreenSettingsRetries++)
-            } else {
+            if (settingsRetryScheduled || settingsRetries == 5) return
+            if (settingsRetries == 0 || settingsRetries == 2)
                 runCatching { ConfigurationAccess.request(context) }
-            }
+            settingsRetryScheduled = true
+            main.postDelayed({
+                settingsRetryScheduled = false
+                initializePrepared(context)
+            }, 250L shl settingsRetries++)
             log(
                 5,
                 "DarkAppTools",

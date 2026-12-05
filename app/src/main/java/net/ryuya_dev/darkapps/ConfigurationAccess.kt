@@ -31,8 +31,6 @@ object ConfigurationAccess {
                 dexkitUri,
                 Intent.FLAG_GRANT_READ_URI_PERMISSION,
             )
-            if (app == SupportedApp.SESAME)
-                Log.i("DarkAppTools", "Sesame configuration URI grant issued")
         } catch (unavailable: NameNotFoundException) {
             // One supported app may be absent while the others remain available.
             if (app == SupportedApp.SESAME) Log.w("DarkAppTools", "Sesame package not visible", unavailable)
