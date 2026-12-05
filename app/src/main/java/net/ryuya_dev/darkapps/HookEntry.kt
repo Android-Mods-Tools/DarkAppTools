@@ -461,9 +461,26 @@ class HookEntry : XposedModule() {
                 log(5, "DarkAppTools", "Sesame appearance method signature changed")
                 return
             }
+            val constructor = state.declaredConstructors.singleOrNull { candidate ->
+                candidate.parameterTypes.contentEquals(arrayOf(
+                    Boolean::class.javaPrimitiveType, Int::class.javaPrimitiveType,
+                    Int::class.javaPrimitiveType, Integer::class.java,
+                ))
+            } ?: return
+            val darkField = state.declaredFields.singleOrNull { it.type == Boolean::class.javaPrimitiveType }
+                ?: return
+            val coverField = state.declaredFields.singleOrNull { it.type == Integer::class.java }
+                ?: return
             intercept(setters.single(), Hooker { chain ->
-                val result = chain!!.proceed()
+                val original = chain!!.getArg(0)
                 val current = appearance
+                val result = if (current?.dark() == true && original != null && !darkField.getBoolean(original)) {
+                    val cover = coverField.get(original)
+                    val adapted = constructor.newInstance(
+                        true, DarkPalette.BACKGROUND, DarkPalette.BACKGROUND, cover,
+                    )
+                    chain.proceed(arrayOf(adapted))
+                } else chain.proceed()
                 if (current?.dark() == true)
                     current.window((chain.getThisObject() as Activity).window)
                 result
