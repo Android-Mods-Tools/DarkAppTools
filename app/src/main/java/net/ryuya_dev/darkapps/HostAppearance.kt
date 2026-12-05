@@ -130,6 +130,7 @@ class HostAppearance(
     }
 
     fun activityCreated(activity: Activity) {
+        if (app == SupportedApp.SESAME) syncSesameSplashTheme(activity)
         if (ugreen != null &&
             activity.javaClass.compatibleName() == "com.ugreen.iot.connect.ui.SplashActivity"
         ) {
@@ -142,6 +143,25 @@ class HostAppearance(
             activity.window.decorView.post { ugreen.syncSplashTheme(activity, useDarkSplash) }
         }
         window(activity.window)
+    }
+
+    private fun syncSesameSplashTheme(activity: Activity) {
+        val prefs = activity.getSharedPreferences("net.ryuya_dev.darkapps.splash", Context.MODE_PRIVATE)
+        val overridden = prefs.getBoolean("overridden", false)
+        if (dark == overridden) return
+        val theme = if (dark) activity.resources.getIdentifier("SplashDark", "style", app.packageName)
+            else if (activity.getSharedPreferences("appearance", Context.MODE_PRIVATE)
+                    .getBoolean("dark", false))
+                activity.resources.getIdentifier("SplashDark", "style", app.packageName)
+            else 0
+        if (dark && theme == 0) return
+        try {
+            // Android reads this saved launch theme before the next cold start.
+            activity.splashScreen.setSplashScreenTheme(theme)
+            prefs.edit().putBoolean("overridden", dark).apply()
+        } catch (_: RuntimeException) {
+            // Keep the app launchable if the platform declines the theme override.
+        }
     }
 
     fun window(window: Window?) {

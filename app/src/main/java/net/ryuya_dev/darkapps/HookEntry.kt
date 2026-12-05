@@ -435,12 +435,21 @@ class HookEntry : XposedModule() {
                 DexSymbols.findClass("g8", loader)
             }
             val activity = DexSymbols.findClass("co.candyhouse.app.SesameActivity", loader)
+            val methodName = DexSymbols.provenBinding(loader, SesameBindings.APPEARANCE_APPLY)
+                ?: run {
+                    val info = host.context.packageManager.getPackageInfo(host.app.packageName, 0)
+                    if (info.longVersionCode == 956L && info.versionName == "3.0.266") "d"
+                    else return
+                }
             val setters = activity.declaredMethods.filter { method ->
-                method.parameterTypes.contentEquals(arrayOf(state)) &&
+                method.name == methodName && method.parameterTypes.contentEquals(arrayOf(state)) &&
                     method.returnType == Void.TYPE && Modifier.isPublic(method.modifiers) &&
                     !Modifier.isStatic(method.modifiers)
             }
-            if (setters.size != 1) return
+            if (setters.size != 1) {
+                log(5, "DarkAppTools", "Sesame appearance method signature changed")
+                return
+            }
             intercept(setters.single(), Hooker { chain ->
                 val result = chain!!.proceed()
                 val current = appearance

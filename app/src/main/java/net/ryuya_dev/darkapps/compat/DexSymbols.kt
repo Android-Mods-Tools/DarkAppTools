@@ -93,6 +93,9 @@ object DexSymbols {
     fun provenClass(loader: ClassLoader?, name: String): Boolean =
         prepared && group(loader)?.bindings?.get("C:$name") != null
 
+    fun provenBinding(loader: ClassLoader?, key: String): String? =
+        if (prepared) group(loader)?.bindings?.get(key) else null
+
     private val owners = WeakHashMap<ClassLoader, Pair<Long, Group?>>()
 
     fun configure(context: Context) {

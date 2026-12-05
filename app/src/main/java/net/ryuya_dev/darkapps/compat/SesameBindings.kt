@@ -9,6 +9,7 @@ import org.luckypray.dexkit.DexKitBridge
 internal object SesameBindings {
     const val WEB_CLIENT = "sesame.web.client"
     const val APPEARANCE_STATE = "sesame.appearance.state"
+    const val APPEARANCE_APPLY = "M:co.candyhouse.app.SesameActivity#appearance(appearance)"
     private const val WEB_VIEW = "android.webkit.WebView"
     private const val CLIENT = "android.webkit.WebViewClient"
 
@@ -49,15 +50,22 @@ internal object SesameBindings {
                 matcher { usingStrings("AppAppearance(dark=") }
             }
             val state = states.singleOrNull()
-            val setters = if (state == null) 0 else home.methods.count { method ->
+            val setters = if (state == null) emptyList() else home.methods.filter { method ->
                     method.paramTypeNames == listOf(state.name) &&
                         method.returnTypeName == "void" &&
                         Modifier.isPublic(method.modifiers) &&
-                        !Modifier.isStatic(method.modifiers)
+                        !Modifier.isStatic(method.modifiers) &&
+                        method.invokes.any { it.declaredClassName == "android.view.Window" &&
+                            it.name == "setStatusBarColor" } &&
+                        method.invokes.any { it.declaredClassName == "android.view.Window" &&
+                            it.name == "setNavigationBarColor" }
                 }
             Log.i("DarkAppTools", "Sesame DexKit appearance candidates=" + states.size +
-                " setters=" + setters + " home=" + home.name)
-            if (state != null && setters == 1) result["C:$APPEARANCE_STATE"] = state.name
+                " barWriters=" + setters.size + " home=" + home.name)
+            if (state != null && setters.size == 1) {
+                result["C:$APPEARANCE_STATE"] = state.name
+                result[APPEARANCE_APPLY] = setters.single().name
+            }
             result
         }
     }
