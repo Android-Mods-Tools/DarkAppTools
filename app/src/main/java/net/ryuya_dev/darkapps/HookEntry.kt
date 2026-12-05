@@ -14,6 +14,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.Process
+import android.util.Log
 import android.util.TypedValue
 import android.view.View
 import android.webkit.WebView
@@ -65,7 +66,9 @@ class HookEntry : XposedModule() {
         if (installed || (SupportedApp.find(param.getPackageName()).also { app = it }) == null)
             return
         installed = true
-        installHooks(initial = true)
+        val hooked = installHooks(initial = true)
+        if (app == SupportedApp.SESAME)
+            Log.i("DarkAppTools", "Sesame package ready hooks=$hooked version=${BuildConfig.VERSION_CODE}")
     }
 
     override fun onHotReloading(param: HotReloadingParam): Boolean {
@@ -339,10 +342,14 @@ class HookEntry : XposedModule() {
     }
 
     private fun initialize(context: Context) {
+        if (app == SupportedApp.SESAME) Log.i("DarkAppTools", "Sesame initialization entered")
         firstUnlock.run(context) {
             val host = context.applicationContext ?: context
             if (app == SupportedApp.UGREEN) initializePrepared(host)
-            else DexSymbols.whenPrepared(host) { initializePrepared(host) }
+            else DexSymbols.whenPrepared(host) {
+                if (app == SupportedApp.SESAME) Log.i("DarkAppTools", "Sesame binding gate released")
+                initializePrepared(host)
+            }
         }
     }
 
@@ -351,6 +358,8 @@ class HookEntry : XposedModule() {
         try {
             val host = HostAppearance(context, app!!, ::observeSesameWebView)
             appearance = host
+            if (app == SupportedApp.SESAME)
+                Log.i("DarkAppTools", "Sesame host appearance dark=${host.dark()}")
             if (host.dark()) {
                 if (app == SupportedApp.POVO) installListBinding(context.classLoader)
                 if (app == SupportedApp.SESAME) installSesameAppearanceBinding(host)
@@ -365,6 +374,8 @@ class HookEntry : XposedModule() {
             }
             pendingActivity.clear()
         } catch (unavailable: Exception) {
+            if (app == SupportedApp.SESAME)
+                Log.w("DarkAppTools", "Sesame initialization failed", unavailable)
             if (app == SupportedApp.UGREEN) {
                 if (ugreenSettingsRetryScheduled || ugreenSettingsRetries == 3) return
                 if (ugreenSettingsRetries == 0) runCatching { ConfigurationAccess.request(context) }
