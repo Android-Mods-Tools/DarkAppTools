@@ -353,12 +353,7 @@ class HookEntry : XposedModule() {
             appearance = host
             if (host.dark()) {
                 if (app == SupportedApp.POVO) installListBinding(context.classLoader)
-                if (app == SupportedApp.SESAME) {
-                    DexSymbols.whenPrepared(context, requireProof = true) {
-                        if (!retired && appearance === host && host.dark())
-                            installSesameAppearanceBinding(host)
-                    }
-                }
+                if (app == SupportedApp.SESAME) installSesameAppearanceBinding(host)
                 host.ugreen?.let {
                     installUgreenHooks(host)
                 }

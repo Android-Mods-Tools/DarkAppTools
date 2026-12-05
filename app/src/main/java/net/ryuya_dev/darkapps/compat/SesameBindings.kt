@@ -1,6 +1,7 @@
 package net.ryuya_dev.darkapps.compat
 
 import net.ryuya_dev.darkapps.SesameWebAppearance
+import android.util.Log
 import java.io.File
 import java.lang.reflect.Modifier
 import org.luckypray.dexkit.DexKitBridge
@@ -44,16 +45,19 @@ internal object SesameBindings {
             // Newer Sesame builds apply their own light system-bar flags after onCreate.
             // Identify the appearance value from its semantic string, then verify the
             // activity has exactly one public setter accepting it. No obfuscated name is kept.
-            val state = bridge.findClass {
+            val states = bridge.findClass {
                 matcher { usingStrings("AppAppearance(dark=") }
-            }.singleOrNull()
-            if (state != null && home.methods.count { method ->
+            }
+            val state = states.singleOrNull()
+            val setters = if (state == null) 0 else home.methods.count { method ->
                     method.paramTypeNames == listOf(state.name) &&
                         method.returnTypeName == "void" &&
                         Modifier.isPublic(method.modifiers) &&
                         !Modifier.isStatic(method.modifiers)
-                } == 1
-            ) result["C:$APPEARANCE_STATE"] = state.name
+                }
+            Log.i("DarkAppTools", "Sesame DexKit appearance candidates=" + states.size +
+                " setters=" + setters + " home=" + home.name)
+            if (state != null && setters == 1) result["C:$APPEARANCE_STATE"] = state.name
             result
         }
     }
