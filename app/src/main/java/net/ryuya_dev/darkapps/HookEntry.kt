@@ -356,7 +356,7 @@ class HookEntry : XposedModule() {
                 if (app == SupportedApp.SESAME) {
                     DexSymbols.whenPrepared(context, requireProof = true) {
                         if (!retired && appearance === host && host.dark())
-                            installSesameAppearanceBinding(context.classLoader)
+                            installSesameAppearanceBinding(host)
                     }
                 }
                 host.ugreen?.let {
@@ -424,11 +424,19 @@ class HookEntry : XposedModule() {
         SesameWebAppearance.apply(view)
     }
 
-    private fun installSesameAppearanceBinding(loader: ClassLoader?) {
-        if (sesameAppearanceInstalled ||
-            !DexSymbols.provenClass(loader, SesameBindings.APPEARANCE_STATE)) return
+    private fun installSesameAppearanceBinding(host: HostAppearance) {
+        if (sesameAppearanceInstalled) return
         try {
-            val state = DexSymbols.findClass(SesameBindings.APPEARANCE_STATE, loader)
+            val loader = host.context.classLoader
+            val state = if (DexSymbols.provenClass(loader, SesameBindings.APPEARANCE_STATE)) {
+                DexSymbols.findClass(SesameBindings.APPEARANCE_STATE, loader)
+            } else {
+                // The v956 appearance class is reviewed from its installed APK. Keep this
+                // fallback exact-version scoped if semantic DexKit discovery is unavailable.
+                val info = host.context.packageManager.getPackageInfo(host.app.packageName, 0)
+                if (info.longVersionCode != 956L || info.versionName != "3.0.266") return
+                DexSymbols.findClass("defpackage.g8", loader)
+            }
             val activity = DexSymbols.findClass("co.candyhouse.app.SesameActivity", loader)
             val setters = activity.declaredMethods.filter { method ->
                 method.parameterTypes.contentEquals(arrayOf(state)) &&
@@ -444,6 +452,7 @@ class HookEntry : XposedModule() {
                 result
             })
             sesameAppearanceInstalled = true
+            log(4, "DarkAppTools", "Sesame appearance system-bar binding installed")
         } catch (unavailable: ReflectiveOperationException) {
             log(5, "DarkAppTools", "Sesame appearance binding unavailable")
         }

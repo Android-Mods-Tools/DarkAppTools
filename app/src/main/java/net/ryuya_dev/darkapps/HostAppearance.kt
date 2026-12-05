@@ -146,6 +146,8 @@ class HostAppearance(
 
     fun window(window: Window?) {
         if (!dark || window == null) return
+        if (app == SupportedApp.SESAME)
+            window.setBackgroundDrawable(ColorDrawable(DarkPalette.BACKGROUND))
         window.setStatusBarColor(DarkPalette.BACKGROUND)
         window.setNavigationBarColor(DarkPalette.BACKGROUND)
         window.setStatusBarContrastEnforced(false)
