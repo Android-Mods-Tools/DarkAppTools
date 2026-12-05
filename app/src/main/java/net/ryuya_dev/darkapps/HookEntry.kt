@@ -475,7 +475,8 @@ class HookEntry : XposedModule() {
                 val result = if (current?.dark() == true && original != null && !darkField.getBoolean(original)) {
                     val cover = coverField.get(original)
                     val adapted = constructor.newInstance(
-                        true, DarkPalette.BACKGROUND, DarkPalette.BACKGROUND, cover,
+                        true, SesameAppearance.WEB_PAGE_BACKGROUND,
+                        SesameAppearance.WEB_PAGE_BACKGROUND, cover,
                     )
                     chain.proceed(arrayOf(adapted))
                 } else chain.proceed()
@@ -491,7 +492,8 @@ class HookEntry : XposedModule() {
                     val prefs = shown.getSharedPreferences("appearance", 0)
                     val cover = if (prefs.contains("cover")) prefs.getInt("cover", 0) else null
                     val adapted = constructor.newInstance(
-                        true, DarkPalette.BACKGROUND, DarkPalette.BACKGROUND, cover,
+                        true, SesameAppearance.WEB_PAGE_BACKGROUND,
+                        SesameAppearance.WEB_PAGE_BACKGROUND, cover,
                     )
                     setters.single().invoke(shown, adapted)
                 }

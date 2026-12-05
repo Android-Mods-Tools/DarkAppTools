@@ -102,7 +102,9 @@ class HostAppearance(
     fun prepare(activity: Activity) {
         if (!dark || !activity.javaClass.compatibleName().startsWith(app.activityPrefix)) return
         applyTheme(activity)
-        activity.getWindow().setBackgroundDrawable(ColorDrawable(DarkPalette.BACKGROUND))
+        activity.getWindow().setBackgroundDrawable(ColorDrawable(
+            if (sesameWeb956) SesameAppearance.WEB_PAGE_BACKGROUND else DarkPalette.BACKGROUND
+        ))
     }
 
     private fun applyTheme(themed: Context) {
@@ -169,7 +171,9 @@ class HostAppearance(
     fun window(window: Window?) {
         if (!dark || window == null) return
         if (app == SupportedApp.SESAME)
-            window.setBackgroundDrawable(ColorDrawable(DarkPalette.BACKGROUND))
+            window.setBackgroundDrawable(ColorDrawable(
+                if (sesameWeb956) SesameAppearance.WEB_PAGE_BACKGROUND else DarkPalette.BACKGROUND
+            ))
         window.setStatusBarColor(
             if (sesameWeb956) SesameAppearance.WEB_PAGE_BACKGROUND else DarkPalette.BACKGROUND
         )
