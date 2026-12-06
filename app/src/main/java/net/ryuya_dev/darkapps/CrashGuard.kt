@@ -16,8 +16,23 @@ class CrashGuard(context: Context, reset: Long) {
 
     init {
         prefs = context.getSharedPreferences("dark-apps.guard", 0)
-        if (reset != prefs.getLong("reset", 0))
-            prefs.edit().clear().putLong("reset", reset).commit()
+        val savedModuleVersion = prefs.getInt("moduleVersion", 0)
+        val savedHostVersion = prefs.getLong("hostVersion", 0L)
+        val currentHostVersion = runCatching {
+            context.packageManager.getPackageInfo(context.packageName, 0).longVersionCode
+        }.getOrDefault(0L)
+        val versionChanged =
+            savedModuleVersion != BuildConfig.VERSION_CODE ||
+                (savedHostVersion > 0L && currentHostVersion > 0L && savedHostVersion != currentHostVersion)
+        if (reset != prefs.getLong("reset", 0) || versionChanged) {
+            prefs
+                .edit()
+                .clear()
+                .putLong("reset", reset)
+                .putInt("moduleVersion", BuildConfig.VERSION_CODE)
+                .putLong("hostVersion", currentHostVersion)
+                .commit()
+        }
         blocked = prefs.getBoolean("blocked", false)
         val pid = prefs.getInt("pid", -1)
         val operation = prefs.getLong("operation", 0)
