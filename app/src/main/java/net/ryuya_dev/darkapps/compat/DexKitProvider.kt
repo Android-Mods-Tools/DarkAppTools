@@ -58,7 +58,7 @@ class DexKitProvider : ContentProvider() {
 
     private fun refresh() {
         for (pkg in DexKitConfig.TARGETS) {
-            if (pkg !in DexKitConfig.PROFILE_PACKAGES[Build.VERSION.SDK_INT].orEmpty()) continue
+            if (pkg !in DexKitConfig.profilePackagesForSdk(Build.VERSION.SDK_INT)) continue
             val (generation, files) = identity(pkg) ?: continue
             if (results[pkg]?.first == generation || generation in pending) continue
             val store = GenerationStore(File(context!!.filesDir, "dexkit-bindings/$pkg"))
@@ -82,18 +82,31 @@ class DexKitProvider : ContentProvider() {
                             }
                             SesameBindings.exploreWeb(base)?.let { return@readOrExplore it }
                             val profiles = catalog().getJSONArray("profiles")
-                            val output = linkedMapOf<String, String?>()
-                            var matchedProfile = false
+                            val matchingProfiles = mutableListOf<org.json.JSONObject>()
+                            var bestFallbackSdk = -1
+                            val fallbackProfiles = mutableListOf<org.json.JSONObject>()
                             for (i in 0 until profiles.length()) {
                                 val profile = profiles.getJSONObject(i)
-                                if (
-                                    profile.getString("package") != pkg ||
-                                        profile.getInt("sdk") != Build.VERSION.SDK_INT
-                                )
-                                    continue
-                                // A profile describes the complete base APK. A previously unknown
-                                // split is not guessed; its classes remain on their existing
-                                // guards.
+                                if (profile.getString("package") != pkg) continue
+                                val profileSdk = profile.getInt("sdk")
+                                if (profileSdk == Build.VERSION.SDK_INT) {
+                                    matchingProfiles.add(profile)
+                                } else if (profileSdk <= Build.VERSION.SDK_INT) {
+                                    if (profileSdk > bestFallbackSdk) {
+                                        bestFallbackSdk = profileSdk
+                                        fallbackProfiles.clear()
+                                        fallbackProfiles.add(profile)
+                                    } else if (profileSdk == bestFallbackSdk) {
+                                        fallbackProfiles.add(profile)
+                                    }
+                                }
+                            }
+                            val selectedProfiles =
+                                if (matchingProfiles.isNotEmpty()) matchingProfiles else fallbackProfiles
+                            val output = linkedMapOf<String, String?>()
+                            var matchedProfile = false
+                            for (profile in selectedProfiles) {
+                                // 既知プロファイルを基に base APK を探索する。未対応 SDK の場合は最新の既知プロファイルへフォールバックする。
                                 val resolved = DexKitEngine.explore(base, profile)
                                 for ((key, value) in resolved) {
                                     if (!output.containsKey(key)) output[key] = value
@@ -150,7 +163,7 @@ class DexKitProvider : ContentProvider() {
         val targets = if (own) DexKitConfig.TARGETS else setOf(checkNotNull(arg))
         var ready = true
         for (pkg in targets) {
-            if (pkg !in DexKitConfig.PROFILE_PACKAGES[Build.VERSION.SDK_INT].orEmpty()) continue
+            if (pkg !in DexKitConfig.profilePackagesForSdk(Build.VERSION.SDK_INT)) continue
             val expected = identity(pkg) ?: continue
             val result = results[pkg]
             if (result == null || result.first != expected.first) {

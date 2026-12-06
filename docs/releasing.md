@@ -12,6 +12,6 @@ python3 tools/package_release.py --source-ref HEAD
 
 配布証明書SHA-256: `c2020a1338f2504d893b368edfb77b0ab76cedeb8016df42876439a1cc92acd6`
 
-GitHubはOneUI-Mods/DarkAppToolsの公開リポジトリを使用します。CIは署名鍵なしで試験・lint・release構造・依存ライセンスを確認し、APKを自動配布しません。GitHub Releaseには署名済みAPK、ソースZIP、ハッシュ、署名検証結果を添付します。Actionsアーティファクトを残しません。
+GitHubはAndroid-Mods-Tools/DarkAppToolsの公開リポジトリを使用します。CIは署名鍵なしで試験・lint・release構造・依存ライセンスを確認し、APKを自動配布しません。GitHub Releaseには署名済みAPK、ソースZIP、ハッシュ、署名検証結果を添付します。Actionsアーティファクトを残しません。
 
 リリース文は外部向けに使い勝手、対応環境、導入操作、制約を説明します。内部クラス名・試験の経緯・個人の設定値は入れません。タグを移動しません。

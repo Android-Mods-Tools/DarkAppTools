@@ -37,7 +37,7 @@ class HostAppearance(
     private var failures: Int = 0
     private var version: String? = null
     private var webAppearance = false
-    private var sesameWeb956 = false
+    private var sesameWebEdgeBackground = false
     private var guard: CrashGuard? = null
 
     init {
@@ -57,9 +57,13 @@ class HostAppearance(
     private fun initializeAppearance(context: Context, app: SupportedApp) {
         val packageInfo = context.getPackageManager().getPackageInfo(app.packageName, 0)
         version = packageInfo.versionName
-        sesameWeb956 = app == SupportedApp.SESAME && packageInfo.longVersionCode == 956L
         webAppearance = app.usesWebAppearance(packageInfo.longVersionCode, version) ||
             (app == SupportedApp.SESAME && DexSymbols.provenClass(context.classLoader, SesameBindings.WEB_CLIENT))
+        // DexKit で AppAppearance が検出された版または v956 以降の Sesame で WebView 背景色を同期する。
+        sesameWebEdgeBackground = app == SupportedApp.SESAME && (
+            DexSymbols.provenClass(context.classLoader, SesameBindings.APPEARANCE_STATE) ||
+                packageInfo.longVersionCode >= 956L
+        )
         var enabled: Boolean = false
         var mode = ThemeChoice.SYSTEM
         var reset: Long = 0
@@ -103,7 +107,7 @@ class HostAppearance(
         if (!dark || !activity.javaClass.compatibleName().startsWith(app.activityPrefix)) return
         applyTheme(activity)
         activity.getWindow().setBackgroundDrawable(ColorDrawable(
-            if (sesameWeb956) SesameAppearance.WEB_PAGE_BACKGROUND else DarkPalette.BACKGROUND
+            if (sesameWebEdgeBackground) SesameAppearance.WEB_PAGE_BACKGROUND else DarkPalette.BACKGROUND
         ))
     }
 
@@ -172,10 +176,10 @@ class HostAppearance(
         if (!dark || window == null) return
         if (app == SupportedApp.SESAME)
             window.setBackgroundDrawable(ColorDrawable(
-                if (sesameWeb956) SesameAppearance.WEB_PAGE_BACKGROUND else DarkPalette.BACKGROUND
+                if (sesameWebEdgeBackground) SesameAppearance.WEB_PAGE_BACKGROUND else DarkPalette.BACKGROUND
             ))
         window.setStatusBarColor(
-            if (sesameWeb956) SesameAppearance.WEB_PAGE_BACKGROUND else DarkPalette.BACKGROUND
+            if (sesameWebEdgeBackground) SesameAppearance.WEB_PAGE_BACKGROUND else DarkPalette.BACKGROUND
         )
         window.setNavigationBarColor(DarkPalette.BACKGROUND)
         window.setStatusBarContrastEnforced(false)

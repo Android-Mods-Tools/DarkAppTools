@@ -22,10 +22,9 @@ internal object DexKitConfig {
             "com.kddi.kdla.jp" to setOf(864L),
             "com.ugreen.aiot.connect" to setOf(69L),
         )
-    val PROFILE_PACKAGES =
-        mapOf(
-            35 to TARGETS,
-            36 to TARGETS,
-            37 to TARGETS,
-        )
+    const val MIN_PROFILE_SDK = 35
+
+    /** minSdk 以降の Android で全対象パッケージを DexKit 解析可能にする。 */
+    fun profilePackagesForSdk(sdk: Int): Set<String> =
+        if (sdk >= MIN_PROFILE_SDK) TARGETS else emptySet()
 }
