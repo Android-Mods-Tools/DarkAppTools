@@ -13,9 +13,11 @@ class SesameAppearance {
     }
 
     fun surface(view: View) {
+        val rawId = view.getId()
+        if (rawId == View.NO_ID || (rawId ushr 24) == 0 || (rawId ushr 24) == 0xff) return
         val name: String?
         try {
-            name = view.getResources().getResourceEntryName(view.getId())
+            name = view.getResources().getResourceEntryName(rawId)
         } catch (unnamed: NotFoundException) {
             return
         }

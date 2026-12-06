@@ -41,7 +41,7 @@ class DeviceArtwork(app: SupportedApp?) {
 
     @Synchronized
     fun map(resources: Resources, id: Int, drawable: Drawable?): Drawable? {
-        if (drawable !is BitmapDrawable) return drawable
+        if (drawable !is BitmapDrawable || (id ushr 24) == 0 || (id ushr 24) == 0xff) return drawable
         try {
             if (!names.contains(resources.getResourceEntryName(id))) return drawable
         } catch (missing: NotFoundException) {

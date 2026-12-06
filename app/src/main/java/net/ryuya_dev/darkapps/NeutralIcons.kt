@@ -38,6 +38,7 @@ class NeutralIcons {
     }
 
     private fun inspect(resources: Resources, id: Int): Boolean {
+        if ((id ushr 24) == 0 || (id ushr 24) == 0xff) return false
         try {
             val name = resources.getResourceEntryName(id)
             if (
