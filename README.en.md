@@ -20,7 +20,7 @@ Hook initialization that needs settings or cached discovery results waits for th
 - Choose **Follow system**, **Always dark**, or **Original light appearance**.
 - Adjust backgrounds, text, monochrome icons, and verified bundled UI icons for dark backgrounds.
 - Preserve meaningful colors, including Sesame's red/teal device states and povo's yellow accents.
-- Apply dark colors to Sesame's search field and its surrounding area.
+- Apply dark colors to Sesame's search field, top/bottom system bars, and launch screen, and match the status bar and edge-to-edge window background with the WebView page background.
 - Give povo's profile an opaque dark background, distinguishable item surfaces, white arrows, and readable address/payment edit-pencil icons.
 - Recolor newly visible povo notification rows before they are displayed while scrolling.
 - Apply dark colors to the UgreenConnect device list, charger port output, and the language, permissions, privacy, feedback, and account screens under My Page.
@@ -31,15 +31,15 @@ The module does not indiscriminately invert photos, videos, ad banners, or QR co
 
 ## Requirements
 
-Android 15 through 17 and an API 102 framework such as Vector or NPatch are required.
+Android 15 (API 35) or later and an API 102 framework such as Vector or NPatch are required. There is no fixed SDK upper bound; newer Android versions remain eligible when target structures match.
 
-| App | Version |
+| App | Verified versions |
 | --- | --- |
-| Sesame | 3.0.266 |
+| Sesame | 3.0.266 (versionCode 906, 951, 956, plus newer builds when structures match) |
 | povo | 1.71.0-JP, 1.72.0-JP |
 | UgreenConnect | 1.6.0.6 (69), 1.7.0.9 (78) |
 
-Dark App Tools reconnects to its settings after UgreenConnect updates and applies dark colors to standard screens. Screen-specific adjustments, including My Page, apply when their rendering contracts match. The povo 1.72.0-JP rendering contracts were checked against the stock APK. Physical-device validation on Android 17 covered the Sesame and povo 1.71.0-JP home screens, povo's topping list and profile, scrolling its notification list, and restoring original colors when disabled. The same device test covered the UgreenConnect 1.6.0.6 device list, account page, and charger port output. Web appearance also depends on Android System WebView and the page itself.
+Sesame support is no longer locked to build 956; newer builds also receive status bar and edge-to-edge background matching when their structure matches. Dark App Tools reconnects to its settings after UgreenConnect updates and applies dark colors to standard screens. Screen-specific adjustments, including My Page, apply when their rendering contracts match. The povo 1.72.0-JP rendering contracts were checked against the stock APK. Physical-device validation on Android 17 covered the Sesame and povo 1.71.0-JP home screens, povo's topping list and profile, scrolling its notification list, and restoring original colors when disabled. The same device test covered the UgreenConnect 1.6.0.6 device list, account page, and charger port output. Web appearance also depends on Android System WebView and the page itself.
 
 ## Installation and updates
 
@@ -50,9 +50,11 @@ Dark App Tools reconnects to its settings after UgreenConnect updates and applie
 
 Ordinary updates do not require toggling the module off and on. Force-stop and reopen the target after changing its settings or the device theme as well.
 
-Select OFF or **Original light appearance** and reopen the target to restore its original colors. If crash protection stops a target, reset protection from that app's tab.
+Select OFF or **Original light appearance** and reopen the target to restore its original colors. If crash protection stops a target, reset protection from that app's tab. Crash protection also resets automatically when either the module or the target app is updated.
 
 To update the UgreenConnect starting screen after changing its theme, open the app once. The new starting screen takes effect on the next launch. Before removing UgreenConnect from Vector’s scope, turn off its appearance change in Dark App Tools and open the app once to restore its original starting screen.
+
+Sesame's starting screen also aligns with the new theme on the launch after opening the app once. Because Android draws the starting window before the app initializes, the first launch immediately after a theme change may still show the previous color.
 
 ## Using NPatch without root
 
