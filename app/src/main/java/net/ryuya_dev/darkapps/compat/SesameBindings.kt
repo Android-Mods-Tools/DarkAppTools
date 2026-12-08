@@ -13,15 +13,17 @@ internal object SesameBindings {
     private const val WEB_VIEW = "android.webkit.WebView"
     private const val CLIENT = "android.webkit.WebViewClient"
 
-    fun exploreWeb(apk: File): Map<String, String>? {
-        System.loadLibrary("dexkit")
-        return DexKitBridge.create(apk.path).use { bridge ->
-            bridge.setThreadNum(2)
+    /** 単一 APK を対象に Sesame WebView / 外観シンボルを探索する。 */
+    fun exploreWeb(apk: File): Map<String, String>? = exploreWeb(listOf(apk))
+
+    /** base APK と split APK 群を対象に Sesame WebView / 外観シンボルを探索する。 */
+    fun exploreWeb(apks: List<File>): Map<String, String>? {
+        return DexKitNative.withBridge(apks) { bridge ->
             val home = bridge.findClass {
                 matcher {
                     usingStrings(listOf(SesameWebAppearance.ORIGIN, "/?appHome=1&fromType=app"))
                 }
-            }.singleOrNull { it.name.startsWith("co.candyhouse.app.") } ?: return@use null
+            }.singleOrNull { it.name.startsWith("co.candyhouse.app.") } ?: return@withBridge null
             val clients = home.methods.asSequence().filter { method ->
                 val calls = method.invokes
                 calls.any {
@@ -41,7 +43,7 @@ internal object SesameBindings {
                             it.returnTypeName == "void" && Modifier.isPublic(it.modifiers) && !Modifier.isStatic(it.modifiers)
                     } != null
                 }.toList()
-            val client = clients.singleOrNull() ?: return@use null
+            val client = clients.singleOrNull() ?: return@withBridge null
             val result = linkedMapOf("C:$WEB_CLIENT" to client.name)
             // Newer Sesame builds apply their own light system-bar flags after onCreate.
             // Identify the appearance value from its semantic string, then verify the

@@ -374,7 +374,7 @@ class HookEntry : XposedModule() {
                 }
             }
             pendingActivity.clear()
-        } catch (unavailable: Exception) {
+        } catch (unavailable: ConfigurationUnavailableException) {
             if (app == SupportedApp.SESAME && settingsRetries == 0)
                 Log.w("DarkAppTools", "Sesame initialization failed", unavailable)
             if (settingsRetryScheduled || settingsRetries == 5) return
@@ -389,6 +389,13 @@ class HookEntry : XposedModule() {
                 5,
                 "DarkAppTools",
                 "Configuration access requested: " + unavailable.javaClass.getSimpleName(),
+            )
+        } catch (unexpected: Exception) {
+            // 設定プロバイダ以外の初期化例外では権限再要求ループを行わず、ログのみ残す。
+            log(
+                6,
+                "DarkAppTools",
+                "Host initialization aborted: " + unexpected.javaClass.getSimpleName(),
             )
         }
     }
@@ -406,7 +413,7 @@ class HookEntry : XposedModule() {
         DexSymbols.whenPrepared(context) {
             if (retired || appearance !== host || !host.dark()) return@whenPrepared
             ugreen.installProfileHooks(context, ::intercept, report)
-            ugreen.installAccountHooks(context.classLoader, ::intercept, report)
+            ugreen.installAccountHooks(context, ::intercept, report)
             host.restoreRoots(host.exportRoots())
         }
     }

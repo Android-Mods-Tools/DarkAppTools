@@ -12,11 +12,16 @@ import android.graphics.drawable.VectorDrawable
 import android.view.View
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import net.ryuya_dev.darkapps.compat.DexKitConfig
 import net.ryuya_dev.darkapps.compat.DexSymbols
 import net.ryuya_dev.darkapps.compat.UgreenBindings
 import net.ryuya_dev.darkapps.compat.compatibleDeclaredMethod
+import net.ryuya_dev.darkapps.compat.compatibleField
 import io.github.libxposed.api.XposedInterface.Hooker
+import java.lang.reflect.Constructor
 import java.lang.reflect.Executable
+import java.lang.reflect.Field
+import java.lang.reflect.Method
 import java.lang.reflect.Modifier
 import java.util.WeakHashMap
 
@@ -36,14 +41,44 @@ internal class UgreenAppearance {
     private val feedbackViews = WeakHashMap<WebView, Unit>()
 
     fun installAccountHooks(
-        loader: ClassLoader,
+        context: Context,
         intercept: (Executable, Hooker) -> Unit,
         unavailable: (String) -> Unit,
     ) {
+        val loader = context.classLoader
+        val versionCode =
+            runCatching {
+                context.packageManager.getPackageInfo(context.packageName, 0).longVersionCode
+            }.getOrDefault(-1L)
+        val reviewedVersion =
+            versionCode in DexKitConfig.KNOWN_VERSIONS[SupportedApp.UGREEN.packageName].orEmpty()
         try {
-            cards = AccountCard(
-                DexSymbols.findClass("com.ugreen.uikit.drawable.UCardDrawable", loader),
-            )
+            val cardType = DexSymbols.findClass(UgreenBindings.CARD_DRAWABLE, loader)
+            val fillName =
+                DexSymbols.provenBinding(loader, UgreenBindings.CARD_FILL_FIELD)
+                    ?: if (reviewedVersion) "e" else null
+            val startName =
+                DexSymbols.provenBinding(loader, UgreenBindings.CARD_START_FIELD)
+                    ?: if (reviewedVersion) "f" else null
+            val endName =
+                DexSymbols.provenBinding(loader, UgreenBindings.CARD_END_FIELD)
+                    ?: if (reviewedVersion) "g" else null
+            val dirtyName =
+                DexSymbols.provenBinding(loader, UgreenBindings.CARD_SHADER_DIRTY_FIELD)
+                    ?: if (reviewedVersion) "k" else null
+            if (fillName == null || startName == null || endName == null || dirtyName == null) {
+                throw NoSuchFieldException("UCardDrawable のフィールド解決結果が不足しています")
+            }
+            cards =
+                AccountCard(
+                    resolveAccountCardContract(
+                        type = cardType,
+                        fillName = fillName,
+                        startName = startName,
+                        endName = endName,
+                        shaderDirtyName = dirtyName,
+                    ),
+                )
         } catch (_: ReflectiveOperationException) {
             unavailable("account cards")
         }
@@ -94,30 +129,114 @@ internal class UgreenAppearance {
         feedbackViews.clear()
     }
 
-    private class AccountCard(private val type: Class<*>) {
-        // Reviewed UCardDrawable stores its fill, stroke stops and shader dirty flag in these fields.
-        private val fill = field("e", Int::class.javaPrimitiveType!!)
-        private val start = field("f", Int::class.javaPrimitiveType!!)
-        private val end = field("g", Int::class.javaPrimitiveType!!)
-        private val shaderDirty = field("k", Boolean::class.javaPrimitiveType!!)
+    internal data class AccountCardContract(
+        val type: Class<*>,
+        val fill: Field,
+        val start: Field,
+        val end: Field,
+        val shaderDirty: Field,
+    )
 
-        private fun field(name: String, fieldType: Class<*>) = type.getField(name).also {
-            if (!Drawable::class.java.isAssignableFrom(type) || it.type != fieldType ||
-                Modifier.isStatic(it.modifiers) || Modifier.isFinal(it.modifiers)
-            ) throw NoSuchFieldException(name)
-        }
-
+    private class AccountCard(private val contract: AccountCardContract) {
         fun apply(drawable: Drawable) {
-            if (!type.isInstance(drawable) || fill.getInt(drawable) != 0x99ffffff.toInt()) return
-            fill.setInt(drawable, DarkPalette.CARD)
-            if (start.getInt(drawable) == Color.WHITE) start.setInt(drawable, 0xff4c5b62.toInt())
-            if (end.getInt(drawable) == 0x33ffffff) end.setInt(drawable, 0xff324049.toInt())
-            shaderDirty.setBoolean(drawable, true)
+            if (!contract.type.isInstance(drawable) || contract.fill.getInt(drawable) != 0x99ffffff.toInt()) return
+            contract.fill.setInt(drawable, DarkPalette.CARD)
+            if (contract.start.getInt(drawable) == Color.WHITE) contract.start.setInt(drawable, 0xff4c5b62.toInt())
+            if (contract.end.getInt(drawable) == 0x33ffffff) contract.end.setInt(drawable, 0xff324049.toInt())
+            contract.shaderDirty.setBoolean(drawable, true)
             drawable.invalidateSelf()
         }
     }
 
-    private companion object {
+    internal companion object {
+        /** UCardDrawable の型および対象フィールドの契約を厳格に検証する。 */
+        internal fun resolveAccountCardContract(
+            type: Class<*>,
+            fillName: String,
+            startName: String,
+            endName: String,
+            shaderDirtyName: String,
+            drawableBase: Class<*> = Drawable::class.java,
+        ): AccountCardContract {
+            if (!drawableBase.isAssignableFrom(type)) {
+                throw NoSuchFieldException("Drawable 継承契約を満たしません: ${type.name}")
+            }
+            val names = listOf(fillName, startName, endName, shaderDirtyName)
+            if (names.distinct().size != names.size) {
+                throw NoSuchFieldException("UCardDrawable フィールド名が重複しています")
+            }
+            fun declaredMutablePublicField(name: String, fieldType: Class<*>): Field =
+                type.getDeclaredField(name).also { field ->
+                    if (
+                        field.type != fieldType ||
+                            !Modifier.isPublic(field.modifiers) ||
+                            Modifier.isStatic(field.modifiers) ||
+                            Modifier.isFinal(field.modifiers)
+                    ) {
+                        throw NoSuchFieldException("UCardDrawable フィールド契約不一致: $name")
+                    }
+                }
+            return AccountCardContract(
+                type = type,
+                fill = declaredMutablePublicField(fillName, Int::class.javaPrimitiveType!!),
+                start = declaredMutablePublicField(startName, Int::class.javaPrimitiveType!!),
+                end = declaredMutablePublicField(endName, Int::class.javaPrimitiveType!!),
+                shaderDirty = declaredMutablePublicField(shaderDirtyName, Boolean::class.javaPrimitiveType!!),
+            )
+        }
+
+        /**
+         * BVLinearGradient の setColors(View 派生, ReadableArray) を singleOrNull で厳格探索する。
+         * オーバーロード重複やシグネチャ不一致時は null を返して安全にスキップさせる。
+         */
+        internal fun findLinearGradientSetColors(
+            manager: Class<*>,
+            readable: Class<*>,
+            viewBase: Class<*> = View::class.java,
+        ): Method? =
+            manager.methods.singleOrNull { method ->
+                val parameters = method.parameterTypes
+                method.name == "setColors" &&
+                    method.returnType == Void.TYPE &&
+                    Modifier.isPublic(method.modifiers) &&
+                    !Modifier.isStatic(method.modifiers) &&
+                    !method.isSynthetic &&
+                    !method.isBridge &&
+                    parameters.size == 2 &&
+                    viewBase.isAssignableFrom(parameters[0]) &&
+                    parameters[1] == readable
+            }
+
+        /** Compose Color 値クラスの構造契約を検証し、long 引数コンストラクタを返す。 */
+        internal fun validateComposeColorConstructor(colorType: Class<*>): Constructor<*> {
+            val longType = Long::class.javaPrimitiveType!!
+            if (!colorType.name.startsWith("androidx.compose.ui.graphics.")) {
+                throw ClassNotFoundException("Compose Color パッケージ契約不一致: ${colorType.name}")
+            }
+            val instanceLongFields =
+                colorType.declaredFields.count {
+                    !Modifier.isStatic(it.modifiers) && it.type == longType
+                }
+            if (instanceLongFields != 1) {
+                throw NoSuchFieldException("Compose Color 値クラス契約不一致: ${colorType.name}")
+            }
+            return colorType.getDeclaredConstructor(longType).apply { isAccessible = true }
+        }
+
+        /** Compose Color.Unspecified の静的フィールド契約とパック値（非 sRGB ゼロチャネル）を検証する。 */
+        internal fun resolveUnspecifiedColorValue(colorType: Class<*>, field: Field): Long {
+            val longType = Long::class.javaPrimitiveType!!
+            if (field.declaringClass != colorType || field.type != longType || !Modifier.isStatic(field.modifiers)) {
+                throw NoSuchFieldException("Compose Color.Unspecified フィールド契約不一致: ${field.name}")
+            }
+            val packed = field.getLong(null)
+            // Compose の Unspecified は色空間 ID が非ゼロかつ上位 32bit (ARGB) が 0 である。
+            if (packed == 0L || (packed ushr 32) != 0L) {
+                throw IllegalStateException("Compose Color.Unspecified 値契約不一致: $packed")
+            }
+            return packed
+        }
+
         val feedbackStyle = """
             (() => {
               if (document.getElementById('dark-app-tools-feedback')) return;
@@ -221,16 +340,14 @@ internal class UgreenAppearance {
             unavailable("text")
         }
 
-        // BVLinearGradient has its own shader and never exposes colors as a View background.
+        // BVLinearGradient は独自シェーダーを使うため View 背景としては色を取得できない。
         try {
             val manager = DexSymbols.findClass("com.BV.LinearGradient.LinearGradientManager", loader)
             val readable = DexSymbols.findClass("com.facebook.react.bridge.ReadableArray", loader)
             val javaArray = DexSymbols.findClass("com.facebook.react.bridge.JavaOnlyArray", loader)
-            val setter = manager.methods.firstOrNull { method ->
-                val parameters = method.parameterTypes
-                method.name == "setColors" && parameters.size == 2 &&
-                    View::class.java.isAssignableFrom(parameters[0]) && parameters[1] == readable
-            } ?: throw NoSuchMethodException("BVLinearGradient.setColors")
+            val setter =
+                findLinearGradientSetColors(manager, readable)
+                    ?: throw NoSuchMethodException("BVLinearGradient.setColors")
             val entries = readable.getMethod("toArrayList")
             val create = javaArray.getConstructor()
             val append = javaArray.getMethod("pushInt", intType)
@@ -356,8 +473,8 @@ internal class UgreenAppearance {
                                 listOf(List::class.java, ArrayList::class.java, longType, longType)
                         } && !parameters[2].isPrimitive
                 } ?: throw NoSuchMethodException("Compose brush background")
-            val color = DexSymbols.findClass("androidx.compose.ui.graphics.z", loader)
-            val colorValue = color.getDeclaredConstructor(longType).apply { isAccessible = true }
+            val color = DexSymbols.findClass(UgreenBindings.COMPOSE_COLOR, loader)
+            val colorValue = validateComposeColorConstructor(color)
             val profileBrush = background.parameterTypes[1]
                 .getConstructor(List::class.java, ArrayList::class.java, longType, longType)
                 .newInstance(
@@ -372,6 +489,8 @@ internal class UgreenAppearance {
                 else chain.proceed(arrayOf(chain.getArg(0), profileBrush, chain.getArg(2)))
             })
         } catch (_: ReflectiveOperationException) {
+            unavailable("account profile gradient")
+        } catch (_: IllegalStateException) {
             unavailable("account profile gradient")
         }
     }
@@ -395,10 +514,10 @@ internal class UgreenAppearance {
                         parameters.takeLast(4) == listOf(longType, composer, intType, intType)
                 }
             if (iconTint.isEmpty()) throw NoSuchMethodException("Compose icon tint")
-            val color = DexSymbols.findClass("androidx.compose.ui.graphics.z", loader)
-            val unspecifiedColor = color.getField("g").apply {
-                if (type != longType || !Modifier.isStatic(modifiers)) throw NoSuchFieldException(name)
-            }.getLong(null)
+            val color = DexSymbols.findClass(UgreenBindings.COMPOSE_COLOR, loader)
+            validateComposeColorConstructor(color)
+            val unspecifiedColor =
+                resolveUnspecifiedColorValue(color, color.compatibleField("g"))
             for (method in iconTint) {
                 intercept(method, Hooker { chain ->
                     if (composing.get() != true) return@Hooker chain.proceed()
@@ -416,6 +535,8 @@ internal class UgreenAppearance {
                 })
             }
         } catch (_: ReflectiveOperationException) {
+            unavailable("account profile icons")
+        } catch (_: IllegalStateException) {
             unavailable("account profile icons")
         }
     }

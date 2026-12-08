@@ -1,7 +1,8 @@
 package net.ryuya_dev.darkapps.compat
 
 internal object DexKitConfig {
-    const val SCHEMA = 4
+    /** キャッシュ世代スキーマ番号。構造や解決契約の変更時に更新する。 */
+    const val SCHEMA = 5
     const val MODULE_ID = "net.ryuya_dev.darkapps"
     val MODULE_VERSION
         get() = net.ryuya_dev.darkapps.BuildConfig.VERSION_CODE

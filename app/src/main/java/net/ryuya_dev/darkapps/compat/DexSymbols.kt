@@ -1,9 +1,9 @@
 package net.ryuya_dev.darkapps.compat
 
-import net.ryuya_dev.darkapps.BuildConfig
-import net.ryuya_dev.darkapps.ConfigurationAccess
 import android.content.Context
 import android.database.ContentObserver
+import android.net.Uri
+import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import java.io.File
@@ -11,6 +11,9 @@ import java.lang.reflect.Field
 import java.lang.reflect.Member
 import java.lang.reflect.Method
 import java.util.WeakHashMap
+import net.ryuya_dev.darkapps.BackgroundExecutors
+import net.ryuya_dev.darkapps.BuildConfig
+import net.ryuya_dev.darkapps.ConfigurationAccess
 
 /** Reflection uses cached, APK-scoped proof. No DexKit bridge or Binder call in a hook callback. */
 object DexSymbols {
@@ -57,12 +60,38 @@ object DexSymbols {
     @Volatile private var reviewedHost = false
     private val waiting = mutableListOf<() -> Unit>()
     private var pendingObserver: Pair<Context, ContentObserver>? = null
+    private var observerRegistered = false
+    private val binderExecutor = BackgroundExecutors.serial("DexSymbolsBinder", daemon = true)
 
+    /** 監視中の ContentObserver を安全に解除する。 */
     fun detachObserver() {
-        pendingObserver?.let { (context, observer) ->
-            pendingObserver = null
+        val target =
+            synchronized(waiting) {
+                val current = pendingObserver
+                pendingObserver = null
+                observerRegistered = false
+                current
+            }
+        target?.let { (context, observer) ->
             runCatching { context.contentResolver.unregisterContentObserver(observer) }
         }
+    }
+
+    /** テストや再初期化時に待機コールバックを解放しつつ失敗状態をリセットする。 */
+    internal fun abortPendingAccess() {
+        detachObserver()
+        synchronized(waiting) {
+            waiting.clear()
+            configured = false
+        }
+    }
+
+    /** テスト用に現在待機中のコールバック数を返す。 */
+    internal fun pendingCallbackCount(): Int = synchronized(waiting) { waiting.size }
+
+    /** テスト用に待機コールバックを追加する。 */
+    internal fun enqueueWaitingForTest(action: () -> Unit) {
+        synchronized(waiting) { waiting += action }
     }
 
     /** Unknown host versions wait for proof without blocking the application's main thread. */
@@ -100,104 +129,149 @@ object DexSymbols {
 
     fun configure(context: Context) {
         if (
-            configured ||
-                (context.packageName != DexKitConfig.MODULE_ID &&
-                    context.packageName !in DexKitConfig.HOSTS)
+            context.packageName != DexKitConfig.MODULE_ID &&
+                context.packageName !in DexKitConfig.HOSTS
         )
             return
-        configured = true
-        DexRuntimeCache.configure(context)
-        // Known reviewed versions can retain their original guarded startup while preparing.
-        // An unknown version is blocked until its semantic result is available.
+        synchronized(waiting) {
+            if (configured) return
+            configured = true
+        }
+        val appContext = context.applicationContext ?: context
+        DexRuntimeCache.configure(appContext)
+        // 検証済みバージョンは従来の起動経路を維持しつつバックグラウンドで準備する。
+        // 未知バージョンは DexKit の意味的検証結果が届くまで待機する。
         val initial = mutableListOf<Group>()
         for ((pkg, versions) in DexKitConfig.KNOWN_VERSIONS) {
             try {
-                val info = context.packageManager.getApplicationInfo(pkg, 0)
-                val version = context.packageManager.getPackageInfo(pkg, 0).longVersionCode
-                if (pkg == context.packageName && version in versions) reviewedHost = true
+                val info = appContext.packageManager.getApplicationInfo(pkg, 0)
+                val version = appContext.packageManager.getPackageInfo(pkg, 0).longVersionCode
+                if (pkg == appContext.packageName && version in versions) reviewedHost = true
                 val bindings =
                     if (version in versions) emptyMap()
                     else DexKitConfig.CLASSES_BY_TARGET[pkg].orEmpty().associate { "C:$it" to null }
                 initial += Group(listOf(info.sourceDir) + info.splitSourceDirs.orEmpty(), bindings)
             } catch (_: Exception) {
-                /* Optional package not installed. */
+                /* 未インストールの対象アプリは無視する。 */
             }
         }
         snapshot = Snapshot(snapshot.epoch + 1, initial)
         val uri = ConfigurationAccess.dexkitUri
+        val main = Handler(Looper.getMainLooper())
+
+        fun callBindings(): Bundle? {
+            // 不安定クライアントを使い、モジュール更新で Provider が終了してもホストが道連れ終了しないようにする。
+            val client =
+                appContext.contentResolver.acquireUnstableContentProviderClient(uri) ?: return null
+            return try {
+                client.call("bindings", appContext.packageName, null)
+            } finally {
+                runCatching { client.close() }
+            }
+        }
+
         fun read(): Boolean =
             try {
-                val result =
-                    context.contentResolver.call(uri, "bindings", context.packageName, null)
-                if (result?.getInt("moduleVersion") != BuildConfig.VERSION_CODE ||
-                    !result.getBoolean("ready")
-                ) false
-                else {
+                val result = callBindings()
+                if (
+                    result?.getInt("moduleVersion") != BuildConfig.VERSION_CODE ||
+                        !result.getBoolean("ready")
+                ) {
+                    false
+                } else {
                     val bytes = result.getByteArray("snapshot") ?: return false
                     val raw = GenerationStore.decode(bytes).bindings
                     val packages = raw.keys.map { it.substringBefore('|') }.distinct()
-                    val groups = packages.map { pkg ->
-                        val values =
-                            raw.filterKeys { it.startsWith("$pkg|") }
-                                .mapKeys { it.key.substringAfter('|') }
-                        val paths =
-                            (0 until (values["paths.count"]?.toInt() ?: 0)).map {
-                                checkNotNull(values["paths.$it"])
-                            }
-                        Group(
-                            paths,
-                            values.filterKeys {
-                                it.startsWith("C:") || it.startsWith("M:") || it.startsWith("F:")
-                            },
-                        )
-                    }
+                    val groups =
+                        packages.map { pkg ->
+                            val values =
+                                raw.filterKeys { it.startsWith("$pkg|") }
+                                    .mapKeys { it.key.substringAfter('|') }
+                            val paths =
+                                (0 until (values["paths.count"]?.toInt() ?: 0)).map {
+                                    checkNotNull(values["paths.$it"])
+                                }
+                            Group(
+                                paths,
+                                values.filterKeys {
+                                    it.startsWith("C:") ||
+                                        it.startsWith("M:") ||
+                                        it.startsWith("F:")
+                                },
+                            )
+                        }
                     snapshot = Snapshot(snapshot.epoch + 1, groups)
                     val actions =
                         synchronized(waiting) {
                             prepared = true
                             waiting.toList().also { waiting.clear() }
                         }
-                    val main = Handler(Looper.getMainLooper())
                     actions.forEach { main.post(it) }
                     true
                 }
             } catch (_: Exception) {
                 false
             }
-        if (!read()) {
-            val main = Handler(Looper.getMainLooper())
-            val observer =
-                object : ContentObserver(main) {
-                    override fun onChange(selfChange: Boolean) {
-                        if (pendingObserver?.second === this && read()) detachObserver()
+
+        val observer =
+            object : ContentObserver(main) {
+                override fun onChange(selfChange: Boolean) {
+                    val active = synchronized(waiting) { pendingObserver?.second === this }
+                    if (!active) return
+                    binderExecutor.execute {
+                        val stillActive = synchronized(waiting) { pendingObserver?.second === this }
+                        if (stillActive && read()) detachObserver()
                     }
                 }
-            pendingObserver = context to observer
-            fun subscribe(): Boolean = runCatching {
-                context.contentResolver.registerContentObserver(uri, false, observer)
-            }.isSuccess
-            fun awaitAccess(retry: Int) {
-                if (pendingObserver?.second !== observer) return
-                if (read()) {
-                    detachObserver()
-                    return
-                }
-                if (subscribe()) {
-                    if (read()) detachObserver()
-                    return
-                }
-                if (retry == 0 && context.packageName in DexKitConfig.HOSTS) {
-                    runCatching { ConfigurationAccess.request(context) }
-                }
-                if (retry < 5) {
-                    main.postDelayed({ awaitAccess(retry + 1) }, 250L shl retry)
-                } else {
-                    detachObserver()
-                    configured = false
+            }
+        synchronized(waiting) {
+            pendingObserver = appContext to observer
+            observerRegistered = false
+        }
+
+        fun subscribe(): Boolean {
+            val alreadyRegistered = synchronized(waiting) { observerRegistered }
+            if (alreadyRegistered) return true
+            val ok =
+                runCatching {
+                        appContext.contentResolver.registerContentObserver(uri, false, observer)
+                    }
+                    .isSuccess
+            if (ok) {
+                synchronized(waiting) {
+                    if (pendingObserver?.second === observer) observerRegistered = true
                 }
             }
-            awaitAccess(0)
+            return ok
         }
+
+        fun awaitAccess(retry: Int) {
+            val active = synchronized(waiting) { pendingObserver?.second === observer }
+            if (!active) return
+            if (read()) {
+                detachObserver()
+                return
+            }
+            if (subscribe()) {
+                if (read()) detachObserver()
+                return
+            }
+            if (retry == 0 && appContext.packageName in DexKitConfig.HOSTS) {
+                runCatching { ConfigurationAccess.request(appContext) }
+            }
+            if (retry < 5) {
+                main.postDelayed(
+                    { binderExecutor.execute { awaitAccess(retry + 1) } },
+                    250L shl retry,
+                )
+            } else {
+                // リトライ上限到達時は待機中コールバックを解放し、Context/Activity のリークを防ぐ。
+                abortPendingAccess()
+            }
+        }
+
+        // 初回の read() を含め、Binder 通信はすべてバックグラウンド専用エグゼキュータで非同期実行する。
+        binderExecutor.execute { awaitAccess(0) }
     }
 
     private fun group(loader: ClassLoader?): Group? {

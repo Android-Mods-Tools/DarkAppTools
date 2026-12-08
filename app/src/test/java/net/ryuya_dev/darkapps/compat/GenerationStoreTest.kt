@@ -65,12 +65,70 @@ class GenerationStoreTest {
     }
 
     @Test
-    fun interruptionClaimPreventsCrashLoop() = temporary { dir ->
+    fun interruptionRetriesUpToLimitAndRecoversOnSuccess() = temporary { dir ->
         val store = GenerationStore(dir)
-        try {
-            store.readOrExplore("v1") { throw AssertionError("simulated abrupt termination") }
-        } catch (_: AssertionError) {}
+        val attempts = AtomicInteger()
+        repeat(2) {
+            try {
+                store.readOrExplore("v1") {
+                    attempts.incrementAndGet()
+                    throw AssertionError("simulated abrupt termination")
+                }
+            } catch (_: AssertionError) {}
+            // 上限未満の中断は未確定扱いとして readExisting は null を返す。
+            assertNull(store.readExisting("v1"))
+        }
+        // 3回目で成功すれば ready として回復する。
+        val recovered =
+            store.readOrExplore("v1") {
+                attempts.incrementAndGet()
+                mapOf("C:Target" to "a.b")
+            }
+        assertEquals("ready", recovered.state)
+        assertEquals("a.b", recovered.bindings["C:Target"])
+        assertEquals(3, attempts.get())
+    }
+
+    @Test
+    fun interruptionClaimPreventsCrashLoopAfterMaxAttemptsAndResetsManuallyOrOnUpdate() = temporary { dir ->
+        val store = GenerationStore(dir)
+        repeat(GenerationStore.DEFAULT_MAX_INTERRUPTED_ATTEMPTS) {
+            try {
+                store.readOrExplore("v1") { throw AssertionError("simulated abrupt termination") }
+            } catch (_: AssertionError) {}
+        }
+        // 上限到達後は再探索せず terminal な interrupted を返す。
+        assertEquals("interrupted", store.readExisting("v1")?.state)
         assertEquals("interrupted", store.readOrExplore("v1") { error("must not retry") }.state)
+
+        // バージョン更新（別世代キー）なら再探索できる。
+        val updated = store.readOrExplore("v2") { mapOf("C:Target" to "v2.Type") }
+        assertEquals("ready", updated.state)
+
+        // 手動クリア後は同じ世代でも再探索できる。
+        assertTrue(store.clear() > 0)
+        val retried = store.readOrExplore("v1") { mapOf("C:Target" to "v1.Recovered") }
+        assertEquals("ready", retried.state)
+        assertEquals("v1.Recovered", retried.bindings["C:Target"])
+    }
+
+    @Test
+    fun pruneExceptRemovesOnlyOlderGenerationFiles() = temporary { dir ->
+        val store = GenerationStore(dir)
+        store.readOrExplore("old-v1") { mapOf("k" to "1") }
+        store.readOrExplore("old-v2") { mapOf("k" to "2") }
+        store.readOrExplore("current-v3") { mapOf("k" to "3") }
+        val staleTemp = File(dir, GenerationStore.digest("old-v1") + ".bin.tmp").apply { writeText("tmp") }
+        val unrelated = File(dir, "keep-me.txt").apply { writeText("note") }
+
+        val removed = store.pruneExcept("current-v3")
+        assertTrue(removed >= 4)
+        assertFalse(File(dir, GenerationStore.digest("old-v1") + ".bin").exists())
+        assertFalse(File(dir, GenerationStore.digest("old-v2") + ".bin").exists())
+        assertFalse(staleTemp.exists())
+        assertTrue(File(dir, GenerationStore.digest("current-v3") + ".bin").exists())
+        assertTrue(unrelated.exists())
+        assertEquals("3", store.readExisting("current-v3")?.bindings?.get("k"))
     }
 
     @Test

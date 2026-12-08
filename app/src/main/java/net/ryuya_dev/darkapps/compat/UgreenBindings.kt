@@ -3,47 +3,175 @@ package net.ryuya_dev.darkapps.compat
 import java.io.File
 import java.lang.reflect.Modifier
 import org.luckypray.dexkit.DexKitBridge
+import org.luckypray.dexkit.result.FieldUsingType
 
+/**
+ * UgreenConnect 向けの難読化クラス・メソッド・フィールドを DexKit で意味的に解決する。
+ */
 internal object UgreenBindings {
     const val FEEDBACK = "com.ugreen.iot.connect.ui.user.g0"
     const val COLOR_RESOURCES = "ag.b"
     const val COMPOSER = "androidx.compose.runtime.i"
+    const val COMPOSE_COLOR = "androidx.compose.ui.graphics.z"
+    const val COMPOSE_COLOR_UNSPECIFIED = "F:$COMPOSE_COLOR#g"
+    const val CARD_DRAWABLE = "com.ugreen.uikit.drawable.UCardDrawable"
+    const val CARD_FILL_FIELD = "F:$CARD_DRAWABLE#e"
+    const val CARD_START_FIELD = "F:$CARD_DRAWABLE#f"
+    const val CARD_END_FIELD = "F:$CARD_DRAWABLE#g"
+    const val CARD_SHADER_DIRTY_FIELD = "F:$CARD_DRAWABLE#k"
+
     private const val FEEDBACK_ACTIVITY = "com.ugreen.iot.connect.ui.user.FeedbackWebViewActivity"
     private const val MINE = "com.ugreen.iot.connect.ui.screen.MineScreen"
+    private const val ICON_KT = "androidx.compose.material3.IconKt"
     private const val WEB_VIEW = "android.webkit.WebView"
     private const val WEB_CLIENT = "android.webkit.WebViewClient"
-    val classes = listOf(FEEDBACK, COLOR_RESOURCES, COMPOSER)
+    private const val DRAWABLE = "android.graphics.drawable.Drawable"
 
-    fun explore(apk: File): Map<String, String?> {
-        System.loadLibrary("dexkit")
-        return DexKitBridge.create(apk.path).use { bridge ->
-            bridge.setThreadNum(2)
+    val classes = listOf(FEEDBACK, COLOR_RESOURCES, COMPOSER, COMPOSE_COLOR, CARD_DRAWABLE)
+
+    /** 単一 APK を対象に UGREEN 向けシンボルを探索する。 */
+    fun explore(apk: File): Map<String, String?> = explore(listOf(apk))
+
+    /** base APK と split APK 群を対象に UGREEN 向けシンボルを探索する。 */
+    fun explore(apks: List<File>): Map<String, String?> {
+        return DexKitNative.withBridge(apks) { bridge ->
             val bindings = classes.associate { "C:$it" to null }.toMutableMap<String, String?>()
             val colorKey = "M:$COLOR_RESOURCES#t($COMPOSER,int)"
             bindings[colorKey] = null
+            bindings[COMPOSE_COLOR_UNSPECIFIED] = null
             bindings["C:$FEEDBACK"] = feedbackClient(bridge)
-            val screen = bridge.getClassData(MINE) ?: return@use bindings
-            val composers = screen.methods.filter { method ->
-                method.returnTypeName == "void" && !Modifier.isStatic(method.modifiers) &&
-                    method.paramTypeNames.lastOrNull() == "int"
-            }.mapNotNull { it.paramTypeNames.dropLast(1).lastOrNull() }
-                .filter { it.startsWith("androidx.compose.runtime.") }
-                .toSet()
-            val color = screen.methods.flatMap { it.invokes }.distinctBy { it.descriptor }.singleOrNull { method ->
-                val params = method.paramTypeNames
-                method.returnTypeName == "long" && params.size == 2 && params[1] == "int" &&
-                    params[0] in composers &&
-                    Modifier.isPublic(method.modifiers) && Modifier.isStatic(method.modifiers) &&
-                    method.invokes.any {
-                        it.declaredClassName == "android.content.res.Resources" && it.name == "getColor" &&
-                            it.paramTypeNames == listOf("int", "android.content.res.Resources\$Theme") &&
-                            it.returnTypeName == "int"
-                    }
-            } ?: return@use bindings
-            bindings["C:$COLOR_RESOURCES"] = color.declaredClassName
-            bindings["C:$COMPOSER"] = color.paramTypeNames[0]
-            bindings[colorKey] = color.name
+            bindCardDrawable(bridge, bindings)
+
+            val screen = bridge.getClassData(MINE)
+            if (screen != null) {
+                val composers = screen.methods.filter { method ->
+                    method.returnTypeName == "void" && !Modifier.isStatic(method.modifiers) &&
+                        method.paramTypeNames.lastOrNull() == "int"
+                }.mapNotNull { it.paramTypeNames.dropLast(1).lastOrNull() }
+                    .filter { it.startsWith("androidx.compose.runtime.") }
+                    .toSet()
+                val color = screen.methods.flatMap { it.invokes }.distinctBy { it.descriptor }.singleOrNull { method ->
+                    val params = method.paramTypeNames
+                    method.returnTypeName == "long" && params.size == 2 && params[1] == "int" &&
+                        params[0] in composers &&
+                        Modifier.isPublic(method.modifiers) && Modifier.isStatic(method.modifiers) &&
+                        method.invokes.any {
+                            it.declaredClassName == "android.content.res.Resources" && it.name == "getColor" &&
+                                it.paramTypeNames == listOf("int", "android.content.res.Resources\$Theme") &&
+                                it.returnTypeName == "int"
+                        }
+                }
+                if (color != null) {
+                    bindings["C:$COLOR_RESOURCES"] = color.declaredClassName
+                    bindings["C:$COMPOSER"] = color.paramTypeNames[0]
+                    bindings[colorKey] = color.name
+                }
+            }
+            bindComposeColor(bridge, bindings["C:$COMPOSER"], bindings)
             bindings
+        }
+    }
+
+    /**
+     * Compose の Color 値クラスと Color.Unspecified 静的フィールドを IconKt 経由で意味的に解決する。
+     */
+    private fun bindComposeColor(
+        bridge: DexKitBridge,
+        composerName: String?,
+        bindings: MutableMap<String, String?>,
+    ) {
+        val iconKt = bridge.getClassData(ICON_KT)
+        if (iconKt != null && composerName != null) {
+            val iconMethods = iconKt.methods.filter { method ->
+                val params = method.paramTypeNames
+                method.returnTypeName == "void" &&
+                    Modifier.isStatic(method.modifiers) &&
+                    params.size == 7 &&
+                    params[1] == "java.lang.String" &&
+                    params[2].startsWith("androidx.compose.ui.") &&
+                    params.takeLast(4) == listOf("long", composerName, "int", "int")
+            }
+            val unspecifiedField =
+                iconMethods
+                    .flatMap { it.usingFields }
+                    .filter { it.usingType == FieldUsingType.Read }
+                    .map { it.field }
+                    .distinctBy { it.descriptor }
+                    .singleOrNull { field ->
+                        field.typeName == "long" &&
+                            Modifier.isStatic(field.modifiers) &&
+                            field.declaredClassName.startsWith("androidx.compose.ui.graphics.") &&
+                            isComposeColorClass(field.declaredClass)
+                    }
+            if (unspecifiedField != null) {
+                bindings["C:$COMPOSE_COLOR"] = unspecifiedField.declaredClassName
+                bindings[COMPOSE_COLOR_UNSPECIFIED] = unspecifiedField.name
+                return
+            }
+        }
+        // IconKt から一意解決できない場合でも、Color クラス本体のみを文字列アンカーと値クラス構造から特定する。
+        val colorClass =
+            bridge.findClass {
+                searchPackages("androidx.compose.ui.graphics")
+                matcher { usingStrings(listOf("Color(")) }
+            }.singleOrNull(::isComposeColorClass)
+        if (colorClass != null) {
+            bindings["C:$COMPOSE_COLOR"] = colorClass.name
+        }
+    }
+
+    private fun isComposeColorClass(type: org.luckypray.dexkit.result.ClassData?): Boolean {
+        if (type == null || !type.name.startsWith("androidx.compose.ui.graphics.")) return false
+        val hasLongConstructor =
+            type.methods.any { it.name == "<init>" && it.paramTypeNames == listOf("long") }
+        val instanceLongFields =
+            type.fields.count { !Modifier.isStatic(it.modifiers) && it.typeName == "long" }
+        return hasLongConstructor && instanceLongFields == 1
+    }
+
+    /** UCardDrawable の継承契約と一意に特定できるシェーダー更新フラグを検証・記録する。 */
+    private fun bindCardDrawable(
+        bridge: DexKitBridge,
+        bindings: MutableMap<String, String?>,
+    ) {
+        val card = bridge.getClassData(CARD_DRAWABLE) ?: return
+        if (card.superClass?.name != DRAWABLE) return
+        bindings["C:$CARD_DRAWABLE"] = card.name
+        val drawMethod =
+            card.methods.singleOrNull {
+                it.name == "draw" &&
+                    it.returnTypeName == "void" &&
+                    it.paramTypeNames == listOf("android.graphics.Canvas") &&
+                    !Modifier.isStatic(it.modifiers)
+            }
+        val boundsMethod =
+            card.methods.singleOrNull {
+                it.name == "onBoundsChange" &&
+                    it.returnTypeName == "void" &&
+                    it.paramTypeNames == listOf("android.graphics.Rect") &&
+                    !Modifier.isStatic(it.modifiers)
+            }
+        if (drawMethod != null && boundsMethod != null) {
+            val readInDraw =
+                drawMethod.usingFields
+                    .filter { it.usingType == FieldUsingType.Read && it.field.declaredClassName == card.name }
+                    .map { it.field.descriptor }
+                    .toSet()
+            val dirtyField =
+                boundsMethod.usingFields
+                    .filter { it.usingType == FieldUsingType.Write && it.field.declaredClassName == card.name }
+                    .map { it.field }
+                    .distinctBy { it.descriptor }
+                    .singleOrNull { field ->
+                        field.typeName == "boolean" &&
+                            Modifier.isPublic(field.modifiers) &&
+                            !Modifier.isStatic(field.modifiers) &&
+                            !Modifier.isFinal(field.modifiers) &&
+                            field.descriptor in readInDraw
+                    }
+            if (dirtyField != null) {
+                bindings[CARD_SHADER_DIRTY_FIELD] = dirtyField.name
+            }
         }
     }
 

@@ -1,5 +1,6 @@
 package net.ryuya_dev.darkapps
 
+import android.annotation.SuppressLint
 import android.app.LocaleManager
 import android.content.DialogInterface
 import android.content.Intent
@@ -92,6 +93,7 @@ class MainActivity : AppCompatActivity() {
         ViewCompat.requestApplyInsets(root)
     }
 
+    @SuppressLint("ApplySharedPref") // 手動リセットは直後のホスト再起動で読み取るため commit() を使用する。
     private fun appearance(page: LinearLayout, app: SupportedApp) {
         val section = MainActivity.PageState()
         pages.put(app, section)
@@ -205,7 +207,12 @@ class MainActivity : AppCompatActivity() {
         val reset = button(R.string.guard_reset)
         reset.setOnClickListener(
             android.view.View.OnClickListener { v: View? ->
-                app.settings(this)!!.edit().putLong("reset", System.currentTimeMillis()).apply()
+                // 手動リセット時刻は直後の再起動で参照されるため同期保存する。
+                app.settings(this)!!.edit().putLong("reset", System.currentTimeMillis()).commit()
+                // 中断状態を含む DexKit キャッシュもリセットして再探索を可能にする。
+                runCatching {
+                    contentResolver.call(ConfigurationAccess.dexkitUri, "reset", app.packageName, null)
+                }
                 changed(app)
             },
         )

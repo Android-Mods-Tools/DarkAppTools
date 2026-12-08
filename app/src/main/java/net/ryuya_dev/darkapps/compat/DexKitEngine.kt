@@ -8,24 +8,30 @@ import org.luckypray.dexkit.DexKitBridge
 import org.luckypray.dexkit.result.ClassData
 import org.luckypray.dexkit.result.MethodData
 
-/** Semantic anchors plus shape and uniqueness; never select the first ambiguous result. */
+/** 意味的アンカーと一意性検証に基づく DexKit 探索エンジン。曖昧候補は採用しない。 */
 object DexKitEngine {
-    fun explore(apk: File, profile: JSONObject): Map<String, String?> {
-        System.loadLibrary("dexkit")
+    /** 単一 APK を対象にプロファイルに基づくシンボル探索を行う。 */
+    fun explore(apk: File, profile: JSONObject): Map<String, String?> =
+        explore(listOf(apk), profile)
+
+    /** base APK と split APK 群を対象にプロファイルに基づくシンボル探索を行う。 */
+    fun explore(apks: List<File>, profile: JSONObject): Map<String, String?> {
+        require(apks.isNotEmpty()) { "探索対象の APK が指定されていません" }
+        val dexApks = DexKitNative.filterDexApks(apks)
         val exactApk =
-            profile.getString("sha256") ==
-                File(apk.path).inputStream().use { stream ->
-                    val digest = MessageDigest.getInstance("SHA-256")
-                    val bytes = ByteArray(65536)
-                    while (true) {
-                        val count = stream.read(bytes)
-                        if (count < 0) break
-                        digest.update(bytes, 0, count)
+            dexApks.size <= 1 &&
+                profile.getString("sha256") ==
+                    (dexApks.singleOrNull() ?: apks.first()).inputStream().use { stream ->
+                        val digest = MessageDigest.getInstance("SHA-256")
+                        val bytes = ByteArray(65536)
+                        while (true) {
+                            val count = stream.read(bytes)
+                            if (count < 0) break
+                            digest.update(bytes, 0, count)
+                        }
+                        digest.digest().joinToString("") { "%02x".format(it) }
                     }
-                    digest.digest().joinToString("") { "%02x".format(it) }
-                }
-        return DexKitBridge.create(apk.path).use { bridge ->
-            bridge.setThreadNum(2)
+        return DexKitNative.withBridge(apks) { bridge ->
             val output = linkedMapOf<String, String?>()
             val seeds = profile.getJSONArray("classes")
             val namedClasses = if (exactApk) emptyMap() else {

@@ -16,10 +16,12 @@ internal object PovoBindings {
     private const val CONSTANT_STATE = "android.graphics.drawable.Drawable\$ConstantState"
     val classes = listOf(SHAPE, STATE, ADAPTER, CARD)
 
-    fun explore(apk: File): Map<String, String?> {
-        System.loadLibrary("dexkit")
-        return DexKitBridge.create(apk.path).use { bridge ->
-            bridge.setThreadNum(2)
+    /** 単一 APK を対象に povo 向けシンボルを探索する。 */
+    fun explore(apk: File): Map<String, String?> = explore(listOf(apk))
+
+    /** base APK と split APK 群を対象に povo 向けシンボルを探索する。 */
+    fun explore(apks: List<File>): Map<String, String?> {
+        return DexKitNative.withBridge(apks) { bridge ->
             val bindings = classes.associate { "C:$it" to null }.toMutableMap<String, String?>()
             bindings["M:$SHAPE#m($COLOR_LIST)"] = null
             bindings["F:$STATE#c"] = null

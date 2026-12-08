@@ -1,17 +1,20 @@
 package net.ryuya_dev.darkapps.compat
 
-import net.ryuya_dev.darkapps.BuildConfig
 import android.content.*
 import android.database.Cursor
 import android.net.Uri
 import android.os.*
-import net.ryuya_dev.darkapps.BackgroundExecutors
-import net.ryuya_dev.darkapps.SupportedApp
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
+import net.ryuya_dev.darkapps.BackgroundExecutors
+import net.ryuya_dev.darkapps.BuildConfig
+import net.ryuya_dev.darkapps.SupportedApp
 import org.json.JSONObject
 
-/** Fixed, module-owned target list. External callers cannot supply APK paths or queries. */
+/**
+ * モジュール固定の対象アプリに対して DexKit 解析とキャッシュ提供を行う ContentProvider。
+ * 外部呼び出し元から任意の APK パスやクエリを渡すことはできない。
+ */
 class DexKitProvider : ContentProvider() {
     private val worker = BackgroundExecutors.serial("DexKitFirstStartup")
     private val results = ConcurrentHashMap<String, Pair<String, GenerationStore.Result>>()
@@ -19,7 +22,8 @@ class DexKitProvider : ContentProvider() {
     private val discoveryStarts = java.util.concurrent.atomic.AtomicInteger()
 
     override fun onCreate(): Boolean {
-        refresh()
+        // メインスレッドでの同期ディスク I/O や PackageManager IPC を避けるためバックグラウンドで初期化する。
+        worker.execute { refresh() }
         return true
     }
 
@@ -38,19 +42,19 @@ class DexKitProvider : ContentProvider() {
             val version = c.packageManager.getPackageInfo(pkg, 0)
             val paths = (listOf(info.sourceDir) + info.splitSourceDirs.orEmpty()).map(::File)
             val moduleVersion = c.packageManager.getPackageInfo(c.packageName, 0).longVersionCode
+            val apkEntries = paths.map { "${it.path}:${it.length()}:${it.lastModified()}" }
             val key =
-                listOf(
-                        DexKitConfig.SCHEMA,
-                        moduleVersion,
-                        DexKitConfig.PROFILE_HASH,
-                        Build.VERSION.SDK_INT,
-                        Build.FINGERPRINT,
-                        pkg,
-                        version.longVersionCode,
-                        version.lastUpdateTime,
-                    )
-                    .joinToString("|") +
-                    paths.joinToString("|") { "${it.path}:${it.length()}:${it.lastModified()}" }
+                buildIdentityKey(
+                    schema = DexKitConfig.SCHEMA,
+                    moduleVersion = moduleVersion,
+                    profileHash = DexKitConfig.PROFILE_HASH,
+                    sdkInt = Build.VERSION.SDK_INT,
+                    fingerprint = Build.FINGERPRINT,
+                    packageName = pkg,
+                    targetVersionCode = version.longVersionCode,
+                    lastUpdateTime = version.lastUpdateTime,
+                    apkEntries = apkEntries,
+                )
             key to paths
         } catch (_: Exception) {
             null
@@ -65,6 +69,7 @@ class DexKitProvider : ContentProvider() {
             val cached = store.readExisting(generation)
             if (cached != null) {
                 results[pkg] = generation to cached
+                store.pruneExcept(generation)
                 continue
             }
             if (!pending.add(generation)) continue
@@ -73,18 +78,17 @@ class DexKitProvider : ContentProvider() {
                     val result =
                         store.readOrExplore(generation) {
                             discoveryStarts.incrementAndGet()
-                            val base = files.first()
                             when (SupportedApp.find(pkg)) {
-                                SupportedApp.POVO -> return@readOrExplore PovoBindings.explore(base)
-                                SupportedApp.UGREEN -> return@readOrExplore UgreenBindings.explore(base)
+                                SupportedApp.POVO -> return@readOrExplore PovoBindings.explore(files)
+                                SupportedApp.UGREEN -> return@readOrExplore UgreenBindings.explore(files)
                                 SupportedApp.SESAME -> Unit
                                 null -> error("Missing supported host")
                             }
-                            SesameBindings.exploreWeb(base)?.let { return@readOrExplore it }
+                            SesameBindings.exploreWeb(files)?.let { return@readOrExplore it }
                             val profiles = catalog().getJSONArray("profiles")
-                            val matchingProfiles = mutableListOf<org.json.JSONObject>()
+                            val matchingProfiles = mutableListOf<JSONObject>()
                             var bestFallbackSdk = -1
-                            val fallbackProfiles = mutableListOf<org.json.JSONObject>()
+                            val fallbackProfiles = mutableListOf<JSONObject>()
                             for (i in 0 until profiles.length()) {
                                 val profile = profiles.getJSONObject(i)
                                 if (profile.getString("package") != pkg) continue
@@ -106,8 +110,8 @@ class DexKitProvider : ContentProvider() {
                             val output = linkedMapOf<String, String?>()
                             var matchedProfile = false
                             for (profile in selectedProfiles) {
-                                // 既知プロファイルを基に base APK を探索する。未対応 SDK の場合は最新の既知プロファイルへフォールバックする。
-                                val resolved = DexKitEngine.explore(base, profile)
+                                // 既知プロファイルを基に全 APK (base + splits) を探索する。未対応 SDK の場合は最新の既知プロファイルへフォールバックする。
+                                val resolved = DexKitEngine.explore(files, profile)
                                 for ((key, value) in resolved) {
                                     if (!output.containsKey(key)) output[key] = value
                                     else if (output[key] != value) output[key] = null
@@ -117,6 +121,7 @@ class DexKitProvider : ContentProvider() {
                             check(matchedProfile) { "No reviewed Android profile" }
                             output
                         }
+                    store.pruneExcept(generation)
                     results[pkg] = generation to result
                     context!!
                         .contentResolver
@@ -146,6 +151,20 @@ class DexKitProvider : ContentProvider() {
                     putInt("$pkg.unresolved", value.second.bindings.values.count { it == null })
                 }
             }
+        }
+        if (method == "reset") {
+            // 手動リセット時はモジュール自身のみがキャッシュ消去と再探索を起動できる。
+            require(own) { "Reset caller unavailable" }
+            val targets =
+                if (arg != null && arg in DexKitConfig.TARGETS) setOf(arg) else DexKitConfig.TARGETS
+            worker.execute {
+                for (pkg in targets) {
+                    results.remove(pkg)
+                    GenerationStore(File(context!!.filesDir, "dexkit-bindings/$pkg")).clear()
+                }
+                refresh()
+            }
+            return Bundle().apply { putBoolean("reset", true) }
         }
         require(
             method in setOf("bindings", "feature_begin", "feature_finish") &&
@@ -187,7 +206,7 @@ class DexKitProvider : ContentProvider() {
         }
     }
 
-    /** Only fixed feature families and installed target APK paths can own a cache entry. */
+    /** 固定された機能ファミリーおよびインストール済み対象 APK パスのみキャッシュエントリを所有できる。 */
     private fun feature(method: String, request: Bundle): Bundle {
         val rule = checkNotNull(request.getString("rule"))
         require(rule.length <= 4096 && DexKitConfig.FEATURE_PREFIXES.any { rule.startsWith(it) }) {
@@ -247,4 +266,31 @@ class DexKitProvider : ContentProvider() {
         selection: String?,
         selectionArgs: Array<String>?,
     ): Int = throw UnsupportedOperationException()
+
+    companion object {
+        /** 世代識別キーを '|' 区切りで一貫して構築する。 */
+        internal fun buildIdentityKey(
+            schema: Int,
+            moduleVersion: Long,
+            profileHash: String,
+            sdkInt: Int,
+            fingerprint: String,
+            packageName: String,
+            targetVersionCode: Long,
+            lastUpdateTime: Long,
+            apkEntries: List<String>,
+        ): String =
+            buildList {
+                    add(schema.toString())
+                    add(moduleVersion.toString())
+                    add(profileHash)
+                    add(sdkInt.toString())
+                    add(fingerprint)
+                    add(packageName)
+                    add(targetVersionCode.toString())
+                    add(lastUpdateTime.toString())
+                    addAll(apkEntries)
+                }
+                .joinToString("|")
+    }
 }

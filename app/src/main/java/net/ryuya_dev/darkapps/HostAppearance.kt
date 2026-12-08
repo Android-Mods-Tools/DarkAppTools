@@ -17,6 +17,12 @@ import java.lang.ref.WeakReference
 import java.util.WeakHashMap
 import kotlin.jvm.JvmField
 
+/* 設定プロバイダへのアクセス失敗を他の初期化例外と区別するための専用例外。 */
+internal class ConfigurationUnavailableException(
+    message: String,
+    cause: Throwable? = null,
+) : RuntimeException(message, cause)
+
 /*
  * One per supported app process. Settings are sampled at launch, avoiding destructive screen
  * recreation.
@@ -67,13 +73,21 @@ class HostAppearance(
         var enabled: Boolean = false
         var mode = ThemeChoice.SYSTEM
         var reset: Long = 0
-        context.getContentResolver().query(app.uri()!!, null, null, null, null).use { cursor ->
-            check(!(cursor == null || !cursor.moveToFirst())) { "Configuration not visible" }
-            run {
+        try {
+            context.getContentResolver().query(app.uri()!!, null, null, null, null).use { cursor ->
+                if (cursor == null || !cursor.moveToFirst()) {
+                    throw ConfigurationUnavailableException("Configuration not visible")
+                }
                 enabled = cursor.getInt(cursor.getColumnIndexOrThrow("enabled")) != 0
                 mode = cursor.getString(cursor.getColumnIndexOrThrow("mode"))
                 reset = cursor.getLong(cursor.getColumnIndexOrThrow("reset"))
             }
+        } catch (unavailable: ConfigurationUnavailableException) {
+            throw unavailable
+        } catch (denied: SecurityException) {
+            throw ConfigurationUnavailableException("Configuration access denied", denied)
+        } catch (failure: RuntimeException) {
+            throw ConfigurationUnavailableException("Configuration query failed", failure)
         }
         if (
             app != SupportedApp.UGREEN &&
@@ -227,8 +241,14 @@ class HostAppearance(
 
     fun style(view: View?) {
         if (!dark) return
+        val activeGuard = guard
+        if (activeGuard != null && !activeGuard.allowed()) {
+            dark = false
+            report("blocked")
+            return
+        }
         try {
-            guard!!.arm()
+            activeGuard?.arm()
             nativeViews.tree(view)
             failures = 0
         } catch (failure: Throwable) {
