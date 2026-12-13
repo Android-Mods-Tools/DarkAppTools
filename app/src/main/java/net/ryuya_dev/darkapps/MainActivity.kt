@@ -249,9 +249,8 @@ class MainActivity : AppCompatActivity() {
                     val mode = if (dark) Configuration.UI_MODE_NIGHT_YES else Configuration.UI_MODE_NIGHT_NO
                     uiMode = (uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or mode
                 }
-                DynamicColors.wrapContextIfAvailable(
-                    ContextThemeWrapper(createConfigurationContext(config), R.style.AppTheme),
-                )
+                val preview = ContextThemeWrapper(createConfigurationContext(config), R.style.AppTheme)
+                if (isMaterialYouEnabled(this)) DynamicColors.wrapContextIfAvailable(preview) else preview
             }
         fun previewColor(attribute: Int) =
             MaterialColors.getColor(previewContext, attribute, "DarkAppTools")
@@ -297,6 +296,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun about(page: LinearLayout) {
+        addMaterialYouCard(page)
         val startup = card(page, false)
         startup.addView(
             MaterialSwitch(this).apply {
