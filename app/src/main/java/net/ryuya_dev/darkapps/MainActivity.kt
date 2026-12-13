@@ -9,6 +9,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.os.LocaleList
 import android.provider.Settings
+import android.view.ContextThemeWrapper
 import android.view.MenuItem
 import android.view.MenuItem.OnMenuItemClickListener
 import android.view.View
@@ -25,6 +26,7 @@ import androidx.core.view.WindowInsetsCompat.Type
 import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
+import com.google.android.material.color.DynamicColors
 import com.google.android.material.color.MaterialColors
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.materialswitch.MaterialSwitch
@@ -239,7 +241,22 @@ class MainActivity : AppCompatActivity() {
                 prefs!!.getString("mode", ThemeChoice.SYSTEM),
                 night,
             )
-        section!!.preview!!.setCardBackgroundColor(if (dark) DarkPalette.BACKGROUND else -0x50506)
+        // 端末と異なる明暗を選んだ場合は、プレビューだけ選択したテーマで解決する。
+        val previewContext =
+            if (dark == night) this
+            else {
+                val config = Configuration(resources.configuration).apply {
+                    val mode = if (dark) Configuration.UI_MODE_NIGHT_YES else Configuration.UI_MODE_NIGHT_NO
+                    uiMode = (uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or mode
+                }
+                DynamicColors.wrapContextIfAvailable(
+                    ContextThemeWrapper(createConfigurationContext(config), R.style.AppTheme),
+                )
+            }
+        fun previewColor(attribute: Int) =
+            MaterialColors.getColor(previewContext, attribute, "DarkAppTools")
+
+        section.preview!!.setCardBackgroundColor(previewColor(com.google.android.material.R.attr.colorSurface))
         section!!.previewBody!!.removeAllViews()
         val title =
             text(
@@ -251,7 +268,7 @@ class MainActivity : AppCompatActivity() {
                 true,
             )
         title.setAccessibilityHeading(false)
-        title.setTextColor(if (dark) DarkPalette.TEXT else -0xe8dcd9)
+        title.setTextColor(previewColor(com.google.android.material.R.attr.colorOnSurface))
         section!!.previewBody!!.addView(title)
         val subtitle =
             text(
@@ -262,9 +279,10 @@ class MainActivity : AppCompatActivity() {
                 },
                 false,
             )
-        subtitle.setTextColor(if (dark) DarkPalette.SECONDARY else -0xa0938e)
+        subtitle.setTextColor(previewColor(com.google.android.material.R.attr.colorOnSurfaceVariant))
         subtitle.setPadding(0, dp(8), 0, dp(16))
         section!!.previewBody!!.addView(subtitle)
+        // 対象アプリの状態表示が元の色を保つことを示す見本。
         val line = View(this)
         line.setBackgroundColor(
             when (app) {
