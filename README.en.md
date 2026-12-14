@@ -1,99 +1,95 @@
 # Dark App Tools
 
-Installation requires Android 15 (API 35) or later.
-
 [日本語](README.md) · English
 
-An API 102 Xposed module that adds dark appearance to Sesame, povo, and UgreenConnect, with separate theme choices for each app.
+Dark App Tools is an unofficial Xposed module that adds dark mode to Sesame, povo, and UgreenConnect. For each app, you can turn appearance changes on or off and choose **Follow device theme**, **Always dark**, or **Original light appearance**.
 
-## Automatic startup after boot
-
-Automatic startup after device boot can be switched on or off in settings. The default is on when no choice has been saved; an existing off choice is preserved. Startup only restores configured behavior and does not override feature switches, permissions, or lock-state restrictions. The switch is in the About tab. Turning it off keeps on-demand setup available when a supported app opens. Settings preparation waits for the first unlock and adds no resident service or polling.
-
-## First unlock after boot
-
-Hook initialization that needs settings or cached discovery results waits for the first user unlock after boot. A later ordinary screen lock does not repeat initialization. Existing screen-off power-saving and security behavior is preserved. Unlock delivery is event-driven, with no polling or new resident service.
-
-## Features
-
-- Enable or disable changes independently for each app.
-- Choose **Follow system**, **Always dark**, or **Original light appearance**.
-- Adjust backgrounds, text, monochrome icons, and verified bundled UI icons for dark backgrounds.
-- Preserve meaningful colors, including Sesame's red/teal device states and povo's yellow accents.
-- Apply dark colors to Sesame's search field, top/bottom system bars, and launch screen, and match the status bar and edge-to-edge window background with the WebView page background.
-- Give povo's profile an opaque dark background, distinguishable item surfaces, white arrows, and readable address/payment edit-pencil icons.
-- Recolor newly visible povo notification rows before they are displayed while scrolling.
-- Apply dark colors to the UgreenConnect device list, charger port output, and the language, permissions, privacy, feedback, and account screens under My Page.
-- Dark web content, Japanese/English UI, light/dark settings, and a license list.
-- Per-target crash protection.
-
-The module does not indiscriminately invert photos, videos, ad banners, or QR codes. It does not add or change device controls, purchases, or contract-management functions.
-
-## Requirements
-
-Android 15 (API 35) or later and an API 102 framework such as Vector or NPatch are required. There is no fixed SDK upper bound; newer Android versions remain eligible when target structures match.
-
-| App | Verified versions |
-| --- | --- |
-| Sesame | 3.0.266 (versionCode 906, 951, 956, plus newer builds when structures match) |
-| povo | 1.71.0-JP, 1.72.0-JP |
-| UgreenConnect | 1.6.0.6 (69), 1.7.0.9 (78) |
-
-Sesame support is no longer locked to build 956; newer builds also receive status bar and edge-to-edge background matching when their structure matches. Dark App Tools reconnects to its settings after UgreenConnect updates and applies dark colors to standard screens. Screen-specific adjustments, including My Page, apply when their rendering contracts match. The povo 1.72.0-JP rendering contracts were checked against the stock APK. Physical-device validation on Android 17 covered the Sesame and povo 1.71.0-JP home screens, povo's topping list and profile, scrolling its notification list, and restoring original colors when disabled. The same device test covered the UgreenConnect 1.6.0.6 device list, account page, and charger port output. Web appearance also depends on Android System WebView and the page itself.
+**v0.4.56 requires** Android 15 (API 35) or later, a 64-bit ARM (`arm64-v8a`) device, and a framework that supports Xposed API 102, such as Vector or NPatch. No other Android Mods Tools app is required.
 
 ## Installation and updates
 
-1. Install the signed release APK from [Releases](https://github.com/Android-Mods-Tools/DarkAppTools/releases).
-2. Enable Dark App Tools in Vector and add the apps that you want to theme to its scope.
-3. Select a theme from each target's tab in Dark App Tools.
-4. Force-stop the target through App info and reopen it. A device or SystemUI restart is not required.
+Install or update using the signed release APK from [GitHub Releases](https://github.com/Android-Mods-Tools/DarkAppTools/releases) or through [Android Mods Manager](https://github.com/Android-Mods-Tools/AndroidModsManager). From 0.3.0 onward, normal updates install in place and preserve your settings. If you use 0.2.x or earlier, read the migration steps below before removing the old version.
 
-Ordinary updates do not require toggling the module off and on. Force-stop and reopen the target after changing its settings or the device theme as well.
+### Using Vector
 
-Select OFF or **Original light appearance** and reopen the target to restore its original colors. If crash protection stops a target, reset protection from that app's tab. Crash protection also resets automatically when either the module or the target app is updated.
+1. Enable Dark App Tools in Vector and add the apps you want to theme to its scope.
+2. Open each target app’s tab in Dark App Tools, enable appearance changes, and choose a theme.
+3. Tap **Target app info**, force-stop the target app, and reopen it. No device or SystemUI restart is required.
 
-To update the UgreenConnect starting screen after changing its theme, open the app once. The new starting screen takes effect on the next launch. Before removing UgreenConnect from Vector’s scope, turn off its appearance change in Dark App Tools and open the app once to restore its original starting screen.
+You do not need to re-enable the module after a normal update. Force-stop and reopen the target app whenever you change its appearance settings or the device theme. To restore the original colors, turn off appearance changes or select **Original light appearance**.
 
-Sesame's starting screen also aligns with the new theme on the launch after opening the app once. Because Android draws the starting window before the app initializes, the first launch immediately after a theme change may still show the previous color.
+### Using NPatch without root
 
-## Using NPatch without root
+Tested with [NPatch 1.1.0](https://github.com/7723mod/NPatch/releases/tag/v1.1.0) (API 102). Neither root nor Shizuku is required.
 
-Verified with [NPatch 1.1.0](https://github.com/7723mod/NPatch/releases/tag/v1.1.0). Root and Shizuku are optional for the appearance module.
+**Android rejects in-place updates signed with a different certificate.** If you need to remove the original app, back up important settings and device information first. [NPatch installation guide](https://npatch.nkbe.top/en/guide/usage)
 
-1. Install the signed Dark App Tools APK.
-2. Patch the target with NPatch Local mode and select Dark App Tools in the target's module scope. In Integrated mode, embed the same version of the module.
-3. Open Dark App Tools after installing the patched target. Choose the appearance and then reopen the target.
+1. Install the signed version of Dark App Tools.
+2. Patch the target app in NPatch Local mode and add Dark App Tools to its module scope. In Integrated mode, embed the same version of Dark App Tools.
+3. Install the patched app, choose a theme in Dark App Tools, and reopen the target app.
 
-The first-run screens of Sesame 3.0.266 and povo 1.72.0-JP were verified in Local mode. The Google Play build of UgreenConnect 1.6.0.6 loaded the module in Integrated mode, then stopped at the app’s license check on the emulator.
+The first-run screens of Sesame 3.0.266 and povo 1.72.0-JP were verified in Local mode. The Google Play build of UgreenConnect 1.6.0.6 loaded the module in Integrated mode, but the app stopped at its license check on the emulator.
 
-Android rejects updates signed by a different certificate. Back up important app data before removing an original app to install a patched copy. [NPatch installation guide](https://npatch.nkbe.top/en/guide/usage)
+## Supported apps and appearance changes
 
-## Migration from 0.2.x / Sesame UI Tools
+The module adjusts backgrounds, text, monochrome icons, and verified bundled UI icons for dark mode. It preserves meaningful colors such as Sesame’s red and teal device states and povo’s yellow accents.
 
-Version 0.3.0 and later use package `net.ryuya_dev.darkapps`. It is a separate app from `dev.ryuya.sesameui` used through 0.2.x, so settings must be migrated rather than installing directly over the old package.
+| App | Verified versions | Main adjustments |
+| --- | --- | --- |
+| Sesame | 3.0.266 (versionCode 906, 951, 956) | Search field, top and bottom system bars, and launch screen. In WebView, the status bar and edge-to-edge window background match the page background. |
+| povo | 1.71.0-JP, 1.72.0-JP | An opaque profile background makes individual items, white arrows, and address and payment edit icons easier to see. New notification rows are recolored before they appear as you scroll. |
+| UgreenConnect | 1.6.0.6 (69), 1.7.0.9 (78) | Device list, charger port output, My Page, and the language, permissions, privacy, feedback, and app information screens opened from My Page. |
 
-1. Install the new signed release APK. Keep the old version installed for now.
-2. Transfer each app's enabled state, theme, and the module's language. With root and ADB, the helper in the [migration guide (Japanese)](docs/migration.md) can back up, migrate, and verify settings. You can also reproduce the settings manually.
-3. Disable the old package's module in Vector and enable the new Dark App Tools package.
-4. Force-stop and reopen Sesame and povo; confirm their appearance and module status.
-5. Uninstall only the old module package after confirming the new one works. The original Sesame and povo apps are still required.
+Testing on a physical Android 17 device covered the Sesame and povo 1.71.0-JP home screens, povo’s topping list and profile, scrolling the notification list, and restoring original colors when disabled. Testing on the same device also covered the UgreenConnect 1.6.0.6 device list, My Page, and charger port output. The rendering code for povo 1.72.0-JP was checked against the stock APK.
 
-Normal updates within 0.3.x and later install in place and preserve settings. Current downloads are in this repository's [Releases](https://github.com/Android-Mods-Tools/DarkAppTools/releases).
+**Sesame and UgreenConnect launch screens** are drawn by Android before the apps start. Open the app once after changing its theme to see the new launch screen colors on the next launch. Before removing UgreenConnect from Vector’s scope, turn off appearance changes and open it once to restore the original launch screen colors.
+
+## Settings and licenses
+
+The Dark App Tools settings screen supports Japanese and English and uses a standard blue Material 3 (DayNight) theme with light and dark modes. The **Set up / About** tab contains the following options and information.
+
+- **Material You** (on by default on supported devices) uses wallpaper colors via Dynamic Color for the settings screen and the color previews in each app’s tab. The standard blue theme applies when the switch is off or the device does not support Dynamic Color. The previews are samples.
+- **Open-source licenses** opens a full-screen catalog with separate sections for the app and open-source libraries. Use the search bar to filter by name, ID, license type, or version. In the detail view, switch between **License text** and **Attributions** when notices are available. Tap **Copy** to copy the displayed text.
+- **Start automatically after device boot** (on by default) prepares settings after the first unlock. A saved off setting is preserved. When off, settings are still available on demand as each target app opens. Automatic startup restores only configured features and leaves switches, permissions, and lock-state restrictions unchanged.
+
+Initialization that uses settings or cached discovery results waits for the first unlock after boot. Locking the screen again does not repeat initialization. The module listens for the system unlock event without adding a persistent service or polling. Existing screen-off power-saving and security behavior is preserved.
+
+## Compatibility after updates and crash protection
+
+**After updating a target app**, open Dark App Tools once to complete setup, then reopen the target app. Check **Module status** in the corresponding app’s tab.
+
+- **Compatibility checks** use DexKit to inspect rendering code in the base APK and split APKs. Dark App Tools caches results separately for each target app in its own storage and reuses them while the configuration is unchanged.
+- **On newer target app versions**, adjustments to screens such as Sesame’s WebView and UgreenConnect’s My Page apply when their structure matches. UgreenConnect reconnects to the settings after an update and applies the selected colors to standard screens. There is no fixed upper Android version limit, but the module skips any feature whose target cannot be uniquely identified. Compatibility with every OS or app update is not guaranteed.
+
+### Crash protection (CrashGuard)
+
+After **three confirmed crashes within two minutes** in the same app, CrashGuard suspends appearance changes for that app alone. Normal exits and manual reloads do not count.
+
+- To **clear protection manually**, tap **Clear protection** in the affected app’s tab and reopen the app.
+- Protection **clears automatically** when the module or target app version changes, or when an OS update changes `Build.FINGERPRINT`.
+
+## Migration from 0.2.x or Sesame UI Tools
+
+Version 0.3.0 and later use the package name `net.ryuya_dev.darkapps`. Android installs it separately from `dev.ryuya.sesameui` used through 0.2.x, so you need to migrate your settings.
+
+1. Install the new signed release APK while keeping the old version installed.
+2. Manually transfer the enabled state and theme for Sesame and povo and the Dark App Tools language setting. With root and ADB, you can also use the helper in the [migration guide (Japanese)](docs/migration.md) to back up, migrate, and verify settings.
+3. Disable the old module in Vector and enable the new Dark App Tools module.
+4. Force-stop and reopen Sesame and povo, then check their appearance and **Module status**.
+5. After confirming the new version works, uninstall only the old module. The original Sesame and povo apps are still required.
 
 ## Limitations and privacy
 
-Not every screen or custom drawing implementation is covered. Photos and web content may retain light regions. External browsers and other apps are outside the module's scope.
+The module does not cover every screen or custom drawing implementation. It does not indiscriminately invert photos, videos, ad banners, or QR codes. Photos and web content may retain light areas. Web colors also depend on Android System WebView and the page itself. External browsers and other apps are outside the module’s scope.
 
-The settings app has no network permission and saves only appearance preferences. It has no usage reporting or ads. This is an unofficial project, unaffiliated with CANDY HOUSE or KDDI.
+The settings app has no network permission, usage reporting, or ads. Settings, compatibility results, and crash protection state stay on the device. The module does not add or change device controls, purchases, or contract management. This is an unofficial project unaffiliated with CANDY HOUSE or KDDI.
 
-Usage is documented here; [architecture and validation (Japanese)](docs/development.md) and [release procedures (Japanese)](docs/releasing.md) are separate. The app uses the MIT License. Dependency notices are available under **Licenses** in the app.
+## Release files and build specifications
 
-## String compatibility
+Each release on GitHub includes the signed release APK, a source ZIP for the corresponding commit, SHA256SUMS, and signature verification results. Dark App Tools is distributed under the [MIT License](LICENSE).
 
-The previous handling of certain whitespace in license search and version display has been restored.
+- **v0.4.56** is built with `minSdk 35`, `targetSdk 37`, `compileSdk 37.2`, and Android SDK Build Tools `37.0.0`.
+- **To reduce APK size**, the build includes native libraries only for `arm64-v8a` and translations only for English and Japanese (`en`, `ja`). R8 shrinks the code, and the build removes unused resources and unnecessary metadata.
+- **JNI libraries** are stored uncompressed for direct loading from the APK. DexKit first tries the standard loader (`System.loadLibrary`), then the module’s `nativeLibraryDir`, and finally `lib/<abi>/libdexkit.so` inside the APK.
 
-## Compatibility after updates
-
-After a target-app update, open this module once to complete preparation, then reopen the target. Discovery results remain in this module's own internal app data and are not rescanned when unchanged. No other OneUI Mods app is required. Features stop applying if a unique compatible target cannot be confirmed. Compatibility with every OS or app update is not guaranteed.
-
-[Build environment / ビルド環境](docs/build-environment.md)
+[Architecture and validation (Japanese)](docs/development.md) · [Build environment](docs/build-environment.md) · [Release procedures (Japanese)](docs/releasing.md)
