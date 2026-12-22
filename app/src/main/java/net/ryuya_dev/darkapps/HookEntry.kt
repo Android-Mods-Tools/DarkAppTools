@@ -20,6 +20,8 @@ import android.view.View
 import android.webkit.WebView
 import android.widget.ImageView
 import android.widget.TextView
+import dev.ryuya.xposedkit.AutoDeoptSession
+import dev.ryuya.xposedkit.InlineDeoptimizer
 import net.ryuya_dev.darkapps.compat.DexSymbols
 import net.ryuya_dev.darkapps.compat.PovoBindings
 import net.ryuya_dev.darkapps.compat.SesameBindings
@@ -54,6 +56,9 @@ class HookEntry : XposedModule() {
     private var pendingActivity = WeakReference<Activity>(null)
     private val main = Handler(Looper.getMainLooper())
     private val handles = ArrayList<HookHandle>()
+    private var hostLoader: ClassLoader? = null
+    private val hookedMethods = Collections.synchronizedSet(LinkedHashSet<Method>())
+    private val deoptSessions = Collections.synchronizedList(mutableListOf<AutoDeoptSession>())
     private val sesameWebViews = Collections.newSetFromMap(WeakHashMap<WebView, Boolean>())
     private val sesamePageCallbacks = mutableSetOf<Method>()
     private var reconnectState: Array<*>? = null
@@ -65,6 +70,7 @@ class HookEntry : XposedModule() {
     override fun onPackageReady(param: PackageReadyParam) {
         if (installed || (SupportedApp.find(param.getPackageName()).also { app = it }) == null)
             return
+        hostLoader = param.classLoader
         installed = true
         installHooks(initial = true)
     }
@@ -77,6 +83,7 @@ class HookEntry : XposedModule() {
                 param.setSavedInstanceState(pending)
                 reconnectState = null
                 retired = true
+                retireDeoptSessions()
                 main.removeCallbacksAndMessages(null)
                 DexSymbols.detachObserver()
                 removeHooks()
@@ -85,6 +92,7 @@ class HookEntry : XposedModule() {
             if (Application.getProcessName() != host.app.packageName) return@handOff false
             param.setSavedInstanceState(arrayOf(host.context, host.exportRoots()))
             retired = true
+            retireDeoptSessions()
             sesameWebViews.toList().forEach(SesameWebAppearance::remove)
             sesameWebViews.clear()
             host.retire()
@@ -102,6 +110,7 @@ class HookEntry : XposedModule() {
         check(MainThreadReload.run(main) {
             reconnectState = state
             param.oldHookHandles.forEach { it.unhook() }
+            hostLoader = host.classLoader
             installed = true
             app = supported
             val attach = attach@{
@@ -355,9 +364,11 @@ class HookEntry : XposedModule() {
             if (host.dark()) {
                 if (app == SupportedApp.POVO) installListBinding(context.classLoader)
                 if (app == SupportedApp.SESAME) installSesameAppearanceBinding(host)
-                host.ugreen?.let {
-                    installUgreenHooks(host)
-                }
+                host.ugreen?.installReactHooks(host.context.classLoader, ::intercept, ::reportUgreenUnavailable)
+                // 準備済みなら後続のフックもその場で登録されるため、先に共通分の対象を確定する。
+                val coreMethods = synchronized(hookedMethods) { hookedMethods.toList() }
+                scheduleDeopt(context, "darkapps_${app!!.name.lowercase()}_core", coreMethods)
+                installUgreenHooks(host)
             }
             // Discovery or URI access can finish after the first activity is already drawing.
             // The launch theme must also be restored when the selected appearance is light.
@@ -400,20 +411,22 @@ class HookEntry : XposedModule() {
         }
     }
 
+    private fun reportUgreenUnavailable(component: String) {
+        log(5, "DarkAppTools", "UGREEN appearance unavailable: " + component)
+    }
+
     private fun installUgreenHooks(host: HostAppearance) {
         val ugreen = host.ugreen ?: return
         if (ugreenBindingQueued) return
         ugreenBindingQueued = true
         val context = host.context
-        val report: (String) -> Unit = { component ->
-            log(5, "DarkAppTools", "UGREEN appearance unavailable: " + component)
-        }
-        // The dashboard uses stable React contracts and can be themed before discovery.
-        ugreen.installReactHooks(context.classLoader, ::intercept, report)
         DexSymbols.whenPrepared(context) {
             if (retired || appearance !== host || !host.dark()) return@whenPrepared
-            ugreen.installProfileHooks(context, ::intercept, report)
-            ugreen.installAccountHooks(context, ::intercept, report)
+            val before = synchronized(hookedMethods) { hookedMethods.toSet() }
+            ugreen.installProfileHooks(context, ::intercept, ::reportUgreenUnavailable)
+            ugreen.installAccountHooks(context, ::intercept, ::reportUgreenUnavailable)
+            val added = synchronized(hookedMethods) { hookedMethods.filter { it !in before } }
+            if (added.isNotEmpty()) scheduleDeopt(context, "darkapps_ugreen_profile", added)
             host.restoreRoots(host.exportRoots())
         }
     }
@@ -430,6 +443,7 @@ class HookEntry : XposedModule() {
                 if (web != null && web in sesameWebViews) SesameWebAppearance.apply(web)
                 result
             })
+            appearance?.context?.let { scheduleDeopt(it, "darkapps_sesame_web", listOf(callback)) }
         }
         // This also covers WebViews already showing a page when the module is hot-reloaded.
         SesameWebAppearance.apply(view)
@@ -564,9 +578,47 @@ class HookEntry : XposedModule() {
     private fun intercept(method: Executable?, hooker: Hooker?) {
         handles += hook(method!!).setId("dark-app-tools").setExceptionMode(ExceptionMode.PROTECTIVE)
             .intercept { chain -> if (retired) chain.proceed() else hooker!!.intercept(chain) }
+        if (method is Method) hookedMethods.add(method)
+
+        val onError: (Executable, Throwable) -> Unit = { m, e ->
+            log(Log.WARN, "DarkAppTools", "最適化解除に失敗しました: $m", e)
+        }
+        val name = method.declaringClass.name
+        if (name.startsWith("android.") || name.startsWith("java.")) {
+            // フレームワークは対象だけを同期処理し、アプリ側の呼び出し元は別スレッドで解析する。
+            InlineDeoptimizer.deoptimizeExecutables(this, listOf(method), onError = onError)
+        } else {
+            InlineDeoptimizer.deoptimizeClasses(this, method.declaringClass, onError = onError)
+        }
+    }
+
+    private fun scheduleDeopt(context: Context, feature: String, methods: Collection<Method>) {
+        synchronized(deoptSessions) {
+            if (retired || methods.isEmpty()) return
+            val session = AutoDeoptSession(
+                module = this,
+                loader = hostLoader ?: context.classLoader,
+                moduleInfo = runCatching { moduleApplicationInfo }.getOrNull(),
+                moduleVersion = BuildConfig.VERSION_CODE,
+                feature = feature,
+                logTag = "DarkAppTools",
+            )
+            session.recordAll(methods)
+            deoptSessions.add(session)
+            session.scheduleCallGraph(context)
+        }
+    }
+
+    private fun retireDeoptSessions() {
+        synchronized(deoptSessions) {
+            deoptSessions.forEach { it.retire() }
+            deoptSessions.clear()
+        }
     }
 
     private fun removeHooks() {
+        retireDeoptSessions()
+        hookedMethods.clear()
         handles.asReversed().forEach { it.unhook() }
         handles.clear()
     }

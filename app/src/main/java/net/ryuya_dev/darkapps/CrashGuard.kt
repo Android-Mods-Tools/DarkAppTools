@@ -8,6 +8,7 @@ import android.content.SharedPreferences
 import android.os.Build
 import android.os.Process
 import android.util.Log
+import dev.ryuya.xposedkit.CrashGuardPolicy as KitCrashGuardPolicy
 import java.io.InputStream
 import java.nio.charset.StandardCharsets
 import java.util.concurrent.Executor
@@ -15,6 +16,9 @@ import java.util.concurrent.Executor
 /**
  * クラッシュ保護の判定ロジックを集約した純粋ヘルパー。
  * Android フレームワーク依存を避けて単体テスト可能に保つ。
+ * [ApplicationExitInfo] のスタックトレースなどから計上対象を選び、
+ * [CrashWindow] を通じて [KitCrashGuardPolicy] に回数の計算を委ねる。
+ * 判定結果は [CrashGuard] が従来の [SharedPreferences] に保存する。
  */
 internal object CrashGuardPolicy {
     const val CRASH_OPERATION_WINDOW_MS = 120_000L
