@@ -4,7 +4,7 @@
 
 Dark App Tools は、セサミ・povo・UgreenConnect にダークモードを追加する非公式の Xposed モジュールです。アプリごとに表示変更を ON／OFF にし、「端末の設定に合わせる」「常にダーク」「元のライト表示」からテーマを選べます。
 
-**v0.4.56 の動作要件**は Android 15（API 35）以降、64 ビット ARM（`arm64-v8a`）端末、Vector または NPatch などの Xposed API 102 対応フレームワークです。他のAndroid Mods Toolsアプリを入れる必要はありません。
+**v0.4.58 の動作要件**は Android 15（API 35）以降、64 ビット ARM（`arm64-v8a`）端末、Vector または NPatch などの Xposed API 102 対応フレームワークです。他のAndroid Mods Toolsアプリを入れる必要はありません。
 
 ## 導入・更新
 
@@ -88,7 +88,7 @@ Dark App Tools の設定画面は日本語・英語に対応し、Material 3（D
 
 GitHub Releases の配布物は、署名済み release APK、対応コミットのソース ZIP、SHA256SUMS、署名検証結果です。本体は [MIT License](LICENSE) で配布しています。
 
-- **v0.4.56** は `minSdk 35`、`targetSdk 37`、`compileSdk 37.2`、Android SDK Build Tools `37.0.0` でビルドします。
+- **v0.4.58** は `minSdk 35`、`targetSdk 37`、`compileSdk 37.2`、Android SDK Build Tools `37.0.0` でビルドします。
 - **APK の軽量化**のため、ネイティブライブラリは `arm64-v8a`、翻訳リソースは英語・日本語（`en`、`ja`）に限定します。R8 でコードを縮小し、未使用リソースと不要なメタデータを除外します。
 - **JNI ライブラリ**は APK から直接読み込めるよう非圧縮で格納します。DexKit は標準の読み込み（`System.loadLibrary`）、モジュールの `nativeLibraryDir`、APK 内の `lib/<abi>/libdexkit.so` の順に読み込みを試みます。
 

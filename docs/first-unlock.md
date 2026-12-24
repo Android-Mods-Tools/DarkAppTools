@@ -1,11 +1,11 @@
 # First-unlock startup boundary
 
-Each APK contains its own `FirstUnlockGate` and `UnlockStartup`; it does not depend on a manager app or another module. Hook bootstrap/lifecycle capture remains separate from CE-dependent feature setup.
+Each APK bundles `UnlockGate` from `xposed-runtime-kit`. The local `FirstUnlockGate` keeps hook setup and lifecycle capture separate from features that need credential-encrypted storage.
 
-The gate checks `UserManager.isUserUnlocked`, coalesces duplicate initialization requests while locked, subscribes to `ACTION_USER_UNLOCKED` once and removes the receiver after delivery. `UnlockStartup` covers unlock during listener registration and duplicate delivery. Already-unlocked startup stays synchronous, so native compatibility setup retains its ordering. Normal keyguard re-lock does not change UserManager’s unlocked state or repeat setup.
+`FirstUnlockGate` runs initialization synchronously when `UnlockGate.isUnlocked` reports that the user has unlocked the device. While locked, repeated lifecycle callbacks share one subscription to `ACTION_USER_UNLOCKED`. `UnlockGate` handles unlock during registration, ignores duplicate signals and removes the receiver after delivery. When a module instance retires during hot reload, `FirstUnlockGate.cancel()` cancels its pending subscription even if registration is still in progress. Locking the screen again leaves the user's storage unlocked.
 
-Deferred callbacks run outside the Xposed protective boundary. Their initialization exceptions are logged without crashing the host process; unsupported paths retain native behavior. Existing per-feature failure handling, cached misses, crash protection and scope restrictions are preserved. There are no polls, alarms, jobs, services or cross-app startup coordinators.
+Deferred callbacks run outside the Xposed protective boundary. `FirstUnlockGate` logs initialization exceptions so the host can continue running. The gate needs no polling, alarms, jobs, services or cross-app startup coordinator.
 
-Before this change, CE-dependent startup could fail before the module’s credential-encrypted provider/cache became available, leaving a host inactive until its next process start. Existing app boot receivers waiting for unlock did not necessarily protect the independently injected host.
+The injected host starts independently of the module's boot receiver. Waiting for unlock inside the host prevents it from trying to use the module’s provider and cache before credential-encrypted storage is available.
 
-Validation uses behavioral one-shot delivery tests (already unlocked, locked waiting, duplicate broadcasts, unlock during registration and synchronous signal delivery), existing project tests, release lint and signed-APK checks. Physical cold boot/credential changes are not performed as part of this update. App/host restart requirements and scope remain unchanged.
+The `UnlockGate.run` unit tests cover immediate startup, duplicate broadcasts, unlock between the initial check and registration, synchronous delivery during registration, and late signals after cancellation.

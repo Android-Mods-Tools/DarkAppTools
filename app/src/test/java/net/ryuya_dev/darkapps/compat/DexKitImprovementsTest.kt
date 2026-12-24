@@ -115,4 +115,58 @@ class DexKitImprovementsTest {
         DexSymbols.abortPendingAccess()
         assertEquals(0, DexSymbols.pendingCallbackCount())
     }
+
+    @Test
+    fun detachDuringRegistrationImmediatelyUnregistersTheCompletedObserver() {
+        val token = Any()
+        var registered = false
+        val registeredAtUnregister = mutableListOf<Boolean>()
+        val unregister: () -> Unit = {
+            registeredAtUnregister += registered
+            registered = false
+        }
+        DexSymbols.attachObserverForTest(token, unregister)
+        try {
+            val subscribed =
+                DexSymbols.registerPendingObserver(
+                    token = token,
+                    register = {
+                        // 最初の解除が空振りした後で、サービス側の登録が完了する。
+                        DexSymbols.detachObserver()
+                        registered = true
+                    },
+                    unregister = unregister,
+                )
+            assertFalse(subscribed)
+            assertFalse(registered)
+            assertEquals(listOf(false, true), registeredAtUnregister)
+        } finally {
+            DexSymbols.detachObserver()
+        }
+    }
+
+    @Test
+    fun repeatedRegistrationAndDetachOnlyReachTheServiceOnce() {
+        val token = Any()
+        var registrations = 0
+        var unregistrations = 0
+        val register: () -> Unit = { registrations++ }
+        val unregister: () -> Unit = { unregistrations++ }
+        DexSymbols.attachObserverForTest(token, unregister)
+        try {
+            assertTrue(DexSymbols.registerPendingObserver(token, register, unregister))
+            assertTrue(DexSymbols.registerPendingObserver(token, register, unregister))
+            assertFalse(DexSymbols.registerPendingObserver(Any(), register, unregister))
+            assertEquals(1, registrations)
+            assertEquals(0, unregistrations)
+
+            DexSymbols.detachObserver()
+            DexSymbols.detachObserver()
+            assertEquals(1, unregistrations)
+            assertFalse(DexSymbols.registerPendingObserver(token, register, unregister))
+            assertEquals(1, registrations)
+        } finally {
+            DexSymbols.detachObserver()
+        }
+    }
 }

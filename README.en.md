@@ -4,7 +4,7 @@
 
 Dark App Tools is an unofficial Xposed module that adds dark mode to Sesame, povo, and UgreenConnect. For each app, you can turn appearance changes on or off and choose **Follow device theme**, **Always dark**, or **Original light appearance**.
 
-**v0.4.56 requires** Android 15 (API 35) or later, a 64-bit ARM (`arm64-v8a`) device, and a framework that supports Xposed API 102, such as Vector or NPatch. No other Android Mods Tools app is required.
+**v0.4.58 requires** Android 15 (API 35) or later, a 64-bit ARM (`arm64-v8a`) device, and a framework that supports Xposed API 102, such as Vector or NPatch. No other Android Mods Tools app is required.
 
 ## Installation and updates
 
@@ -88,7 +88,7 @@ The settings app has no network permission, usage reporting, or ads. Settings, c
 
 Each release on GitHub includes the signed release APK, a source ZIP for the corresponding commit, SHA256SUMS, and signature verification results. Dark App Tools is distributed under the [MIT License](LICENSE).
 
-- **v0.4.56** is built with `minSdk 35`, `targetSdk 37`, `compileSdk 37.2`, and Android SDK Build Tools `37.0.0`.
+- **v0.4.58** is built with `minSdk 35`, `targetSdk 37`, `compileSdk 37.2`, and Android SDK Build Tools `37.0.0`.
 - **To reduce APK size**, the build includes native libraries only for `arm64-v8a` and translations only for English and Japanese (`en`, `ja`). R8 shrinks the code, and the build removes unused resources and unnecessary metadata.
 - **JNI libraries** are stored uncompressed for direct loading from the APK. DexKit first tries the standard loader (`System.loadLibrary`), then the module’s `nativeLibraryDir`, and finally `lib/<abi>/libdexkit.so` inside the APK.
 

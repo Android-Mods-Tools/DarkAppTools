@@ -2,7 +2,6 @@ package net.ryuya_dev.darkapps.compat
 
 import android.content.Context
 import android.database.ContentObserver
-import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -54,27 +53,61 @@ object DexSymbols {
 
     private data class Snapshot(val epoch: Long, val groups: List<Group>)
 
+    private class ObserverBinding(val token: Any, val unregister: () -> Unit)
+
     @Volatile private var snapshot = Snapshot(0, emptyList())
     @Volatile private var configured = false
     @Volatile private var prepared = false
     @Volatile private var reviewedHost = false
     private val waiting = mutableListOf<() -> Unit>()
-    private var pendingObserver: Pair<Context, ContentObserver>? = null
+    private var pendingObserver: ObserverBinding? = null
     private var observerRegistered = false
     private val binderExecutor = BackgroundExecutors.serial("DexSymbolsBinder", daemon = true)
 
-    /** 監視中の ContentObserver を安全に解除する。 */
+    private fun attachObserver(token: Any, unregister: () -> Unit) {
+        synchronized(waiting) {
+            pendingObserver = ObserverBinding(token, unregister)
+            observerRegistered = false
+        }
+    }
+
+    /** 監視を無効にしてから、ロックの外で ContentObserver を解除する。 */
     fun detachObserver() {
-        val target =
+        val binding =
             synchronized(waiting) {
                 val current = pendingObserver
                 pendingObserver = null
                 observerRegistered = false
                 current
-            }
-        target?.let { (context, observer) ->
-            runCatching { context.contentResolver.unregisterContentObserver(observer) }
+            } ?: return
+        runCatching { binding.unregister() }
+    }
+
+    /** 登録中に監視が解除された場合は、登録完了直後に同じ監視対象を再度解除する。 */
+    internal fun registerPendingObserver(
+        token: Any,
+        register: () -> Unit,
+        unregister: () -> Unit,
+    ): Boolean {
+        synchronized(waiting) {
+            if (pendingObserver?.token !== token) return false
+            if (observerRegistered) return true
         }
+        // 登録と解除は Binder 通信を伴うため、待機リストのロックを保持しない。
+        if (runCatching { register() }.isFailure) return false
+        val detached = synchronized(waiting) {
+            if (pendingObserver?.token === token) {
+                observerRegistered = true
+                false
+            } else {
+                true
+            }
+        }
+        if (detached) {
+            runCatching { unregister() }
+            return false
+        }
+        return true
     }
 
     /** テストや再初期化時に待機コールバックを解放しつつ失敗状態をリセットする。 */
@@ -92,6 +125,11 @@ object DexSymbols {
     /** テスト用に待機コールバックを追加する。 */
     internal fun enqueueWaitingForTest(action: () -> Unit) {
         synchronized(waiting) { waiting += action }
+    }
+
+    /** テストで実際の ContentResolver を使わずに登録と解除の競合を再現する。 */
+    internal fun attachObserverForTest(token: Any, unregister: () -> Unit) {
+        attachObserver(token, unregister)
     }
 
     /** Unknown host versions wait for proof without blocking the application's main thread. */
@@ -216,37 +254,28 @@ object DexSymbols {
         val observer =
             object : ContentObserver(main) {
                 override fun onChange(selfChange: Boolean) {
-                    val active = synchronized(waiting) { pendingObserver?.second === this }
+                    val active = synchronized(waiting) { pendingObserver?.token === this }
                     if (!active) return
                     binderExecutor.execute {
-                        val stillActive = synchronized(waiting) { pendingObserver?.second === this }
+                        val stillActive = synchronized(waiting) { pendingObserver?.token === this }
                         if (stillActive && read()) detachObserver()
                     }
                 }
             }
-        synchronized(waiting) {
-            pendingObserver = appContext to observer
-            observerRegistered = false
+        val unregister: () -> Unit = {
+            appContext.contentResolver.unregisterContentObserver(observer)
         }
+        attachObserver(observer, unregister)
 
-        fun subscribe(): Boolean {
-            val alreadyRegistered = synchronized(waiting) { observerRegistered }
-            if (alreadyRegistered) return true
-            val ok =
-                runCatching {
-                        appContext.contentResolver.registerContentObserver(uri, false, observer)
-                    }
-                    .isSuccess
-            if (ok) {
-                synchronized(waiting) {
-                    if (pendingObserver?.second === observer) observerRegistered = true
-                }
-            }
-            return ok
-        }
+        fun subscribe(): Boolean =
+            registerPendingObserver(
+                token = observer,
+                register = { appContext.contentResolver.registerContentObserver(uri, false, observer) },
+                unregister = unregister,
+            )
 
         fun awaitAccess(retry: Int) {
-            val active = synchronized(waiting) { pendingObserver?.second === observer }
+            val active = synchronized(waiting) { pendingObserver?.token === observer }
             if (!active) return
             if (read()) {
                 detachObserver()
@@ -256,6 +285,8 @@ object DexSymbols {
                 if (read()) detachObserver()
                 return
             }
+            val stillActive = synchronized(waiting) { pendingObserver?.token === observer }
+            if (!stillActive) return
             if (retry == 0 && appContext.packageName in DexKitConfig.HOSTS) {
                 runCatching { ConfigurationAccess.request(appContext) }
             }

@@ -1,5 +1,7 @@
 package net.ryuya_dev.darkapps.startup
 
+import dev.ryuya.xposedkit.CancelHandle
+import dev.ryuya.xposedkit.UnlockGate
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -7,7 +9,11 @@ class UnlockStartupTest {
     @Test
     fun unlockedHostInstallsImmediatelyWithoutAReceiver() {
         var calls = 0
-        UnlockStartup({ true }, { error("No receiver needed") }).run { calls++ }
+        UnlockGate.run(
+            isUnlocked = { true },
+            subscribe = { error("No receiver needed") },
+            onUnlocked = { calls++ },
+        )
         assertEquals(1, calls)
     }
 
@@ -17,17 +23,17 @@ class UnlockStartupTest {
         var calls = 0
         var disposed = 0
         lateinit var signal: () -> Unit
-        UnlockStartup(
-                { unlocked },
-                { callback ->
-                    signal = callback
-                    val removeListener: () -> Unit = { disposed++ }
-                    removeListener
-                },
-            )
-            .run { calls++ }
+        UnlockGate.run(
+            isUnlocked = { unlocked },
+            subscribe = { check ->
+                signal = check
+                CancelHandle { disposed++ }
+            },
+            onUnlocked = { calls++ },
+        )
         signal()
         assertEquals(0, calls)
+        assertEquals(0, disposed)
         unlocked = true
         signal()
         signal()
@@ -40,15 +46,14 @@ class UnlockStartupTest {
         var unlocked = false
         var calls = 0
         var disposed = 0
-        UnlockStartup(
-                { unlocked },
-                {
-                    unlocked = true
-                    val removeListener: () -> Unit = { disposed++ }
-                    removeListener
-                },
-            )
-            .run { calls++ }
+        UnlockGate.run(
+            isUnlocked = { unlocked },
+            subscribe = {
+                unlocked = true
+                CancelHandle { disposed++ }
+            },
+            onUnlocked = { calls++ },
+        )
         assertEquals(1, calls)
         assertEquals(1, disposed)
     }
@@ -58,18 +63,41 @@ class UnlockStartupTest {
         var unlocked = false
         var calls = 0
         var disposed = 0
-        UnlockStartup(
-                { unlocked },
-                { callback ->
-                    unlocked = true
-                    callback()
-                    callback()
-                    val removeListener: () -> Unit = { disposed++ }
-                    removeListener
-                },
-            )
-            .run { calls++ }
+        UnlockGate.run(
+            isUnlocked = { unlocked },
+            subscribe = { check ->
+                unlocked = true
+                check()
+                check()
+                CancelHandle { disposed++ }
+            },
+            onUnlocked = { calls++ },
+        )
         assertEquals(1, calls)
+        assertEquals(1, disposed)
+    }
+
+    @Test
+    fun cancellationDisposesOnceAndIgnoresLateSignals() {
+        var unlocked = false
+        var calls = 0
+        var disposed = 0
+        lateinit var signal: () -> Unit
+        val handle =
+            UnlockGate.run(
+                isUnlocked = { unlocked },
+                subscribe = { check ->
+                    signal = check
+                    CancelHandle { disposed++ }
+                },
+                onUnlocked = { calls++ },
+            )
+        handle.cancel()
+        handle.cancel()
+        assertEquals(1, disposed)
+        unlocked = true
+        signal()
+        assertEquals(0, calls)
         assertEquals(1, disposed)
     }
 }

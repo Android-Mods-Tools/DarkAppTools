@@ -1,51 +1,49 @@
 package net.ryuya_dev.darkapps.startup
 
-import android.content.BroadcastReceiver
 import android.content.Context
-import android.content.Intent
-import android.content.IntentFilter
-import android.os.UserManager
 import android.util.Log
+import dev.ryuya.xposedkit.CancelHandle
+import dev.ryuya.xposedkit.UnlockGate
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 
-/** Defer CE-dependent setup until first unlock; normal later locks do not stop it. */
+/** 初回ロック解除まで初期化を待ち、ホットリロードで退避した世代の待機を解除する。 */
 internal class FirstUnlockGate {
-    private val waiting = AtomicBoolean()
+    private val cancelled = AtomicBoolean(false)
+    private val waiting = AtomicBoolean(false)
+    private val cancelHandle = AtomicReference<CancelHandle?>(null)
 
     fun run(context: Context, ready: () -> Unit) {
+        if (cancelled.get()) return
         val host = context.applicationContext ?: context
-        fun unlocked() = host.getSystemService(UserManager::class.java)?.isUserUnlocked == true
-        if (unlocked()) {
+        if (UnlockGate.isUnlocked(host)) {
             ready()
             return
         }
-        // Repeated lifecycle callbacks while locked must not add duplicate receivers.
+        // ロック中にライフサイクル通知が重なってもレシーバは一つだけ登録する。
         if (!waiting.compareAndSet(false, true)) return
-        UnlockStartup(::unlocked) { check ->
-                // Keep the receiver on one context throughout Application attachment.
-                val receiverContext = host.createDeviceProtectedStorageContext()
-                val receiver =
-                    object : BroadcastReceiver() {
-                        override fun onReceive(context: Context, intent: Intent) {
-                            if (intent.action == Intent.ACTION_USER_UNLOCKED) check()
-                        }
+        val handle =
+            try {
+                UnlockGate.whenUnlocked(host) {
+                    if (cancelled.get()) return@whenUnlocked
+                    // ブロードキャストはフックの例外保護の外で届くため、ホストに例外を伝えない。
+                    try {
+                        ready()
+                    } catch (error: Throwable) {
+                        Log.e("FirstUnlockGate", "Deferred initialization stopped", error)
                     }
-                receiverContext.registerReceiver(
-                    receiver,
-                    IntentFilter(Intent.ACTION_USER_UNLOCKED),
-                    Context.RECEIVER_NOT_EXPORTED,
-                )
-                val removeListener: () -> Unit = { receiverContext.unregisterReceiver(receiver) }
-                removeListener
-            }
-            .run {
-                // A broadcast callback is outside the framework's protective hook boundary.
-                // A failed initialization must leave the host running with its native behavior.
-                try {
-                    ready()
-                } catch (error: Throwable) {
-                    Log.e("FirstUnlockGate", "Deferred initialization stopped", error)
                 }
+            } catch (error: Throwable) {
+                waiting.set(false)
+                throw error
             }
+        cancelHandle.set(handle)
+        // 登録中に cancel() が先に完了した場合も、取得したレシーバを解除する。
+        if (cancelled.get()) cancelHandle.getAndSet(null)?.cancel()
+    }
+
+    fun cancel() {
+        cancelled.set(true)
+        cancelHandle.getAndSet(null)?.cancel()
     }
 }
