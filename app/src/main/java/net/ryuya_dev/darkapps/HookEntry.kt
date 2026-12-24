@@ -26,6 +26,7 @@ import dev.ryuya.xposedkit.HotReloadGate
 import dev.ryuya.xposedkit.InlineDeoptimizer
 import dev.ryuya.xposedkit.PendingOldHooks
 import dev.ryuya.xposedkit.ProcessGuards
+import dev.ryuya.xposedkit.snapshotElements
 import net.ryuya_dev.darkapps.compat.DexSymbols
 import net.ryuya_dev.darkapps.compat.PovoBindings
 import net.ryuya_dev.darkapps.compat.SesameBindings
@@ -129,7 +130,7 @@ class HookEntry : XposedModule() {
             if (!retiredNow) return@handOff false
             // ホストを引き継ぐ場合、この世代のフックは新世代が oldHookHandles から解除する。
             main.removeCallbacksAndMessages(null)
-            sesameWebViews.toList().forEach(SesameWebAppearance::remove)
+            sesameWebViews.snapshotElements().forEach(SesameWebAppearance::remove)
             sesameWebViews.clear()
             host.retire()
             return@handOff true
@@ -268,7 +269,7 @@ class HookEntry : XposedModule() {
                 },
             )
             installDrawableHook()
-            // Binding code can recolor a recycled row without a layout pass.
+            // 行の再利用時には、再レイアウトを伴わずに文字色だけが変わることがある。
             for (arg in
                 arrayOf<Class<*>?>(Int::class.javaPrimitiveType, ColorStateList::class.java)) {
                 intercept(
@@ -280,8 +281,8 @@ class HookEntry : XposedModule() {
                     },
                 )
             }
-            // A list adapter can replace backgrounds or glyphs after layout without changing text.
-            // Only attached povo views are revisited; partially constructed views stay untouched.
+            // レイアウト後にアダプターがテキストを変えずに背景やアイコンを差し替えることがある。
+            // 生成途中のビューには触れず、ウィンドウに接続済みの povo のビューだけを再調整する。
             intercept(
                 View::class.java.compatibleDeclaredMethod("onAttachedToWindow"),
                 Hooker { chain: Chain? ->
@@ -356,7 +357,7 @@ class HookEntry : XposedModule() {
     }
 
     /*
-     * Vector permits hidden-API access in the scoped host; this is never called by the settings app.
+     * Vector はスコープ内のホストで非公開 API へのアクセスを許可する。設定アプリからは呼び出さない。
      */
     @SuppressLint("SoonBlockedPrivateApi")
     private fun installDrawableHook() {
@@ -426,14 +427,14 @@ class HookEntry : XposedModule() {
                 scheduleDeopt(context, "darkapps_${target.name.lowercase()}_core", coreMethods)
                 installUgreenHooks(host)
             }
-            // Discovery or URI access can finish after the first activity is already drawing.
-            // The launch theme must also be restored when the selected appearance is light.
+            // 最初の Activity の描画開始後にフック対象の探索や URI のアクセス許可が完了することがある。
+            // ライト表示が選ばれている場合も起動テーマを元に戻す。
             pendingActivity.get()?.takeUnless { it.isDestroyed || it.isFinishing }?.let { activity ->
                 host.prepare(activity)
                 host.activityCreated(activity)
                 if (target == SupportedApp.SESAME && host.dark()) {
-                    // A WebView created before the URI grant keeps its light color scheme.
-                    // Recreate only this first activity so the new WebView reads the dark theme.
+                    // URI のアクセス許可前に作成した WebView はライト配色のままになる。
+                    // 最初の Activity だけを再生成し、新しい WebView にダークテーマを読み込ませる。
                     main.post {
                         if (!hotReloadGate.isRetired && !activity.isDestroyed && !activity.isFinishing)
                             activity.recreate()
@@ -502,7 +503,7 @@ class HookEntry : XposedModule() {
             })
             appearance?.context?.let { scheduleDeopt(it, "darkapps_sesame_web", listOf(callback)) }
         }
-        // This also covers WebViews already showing a page when the module is hot-reloaded.
+        // ホットリロード時にすでにページを表示している WebView にも適用する。
         SesameWebAppearance.apply(view)
     }
 
@@ -513,12 +514,11 @@ class HookEntry : XposedModule() {
             val state = if (DexSymbols.provenClass(loader, SesameBindings.APPEARANCE_STATE)) {
                 DexSymbols.findClass(SesameBindings.APPEARANCE_STATE, loader)
             } else {
-                // The v956 appearance class is reviewed from its installed APK. Keep this
-                // fallback exact-version scoped if semantic DexKit discovery is unavailable.
+                // DexKit で外観クラスを特定できない場合、インストール済み APK で確認した
+                // バージョンと完全に一致するときだけクラス名を直接指定する。
                 val info = host.context.packageManager.getPackageInfo(host.app.packageName, 0)
                 if (info.longVersionCode != 956L || info.versionName != "3.0.266") return
-                // JADX prints classes in the default DEX package as "defpackage";
-                // the actual descriptor in v956 is Lg8;.
+                // JADX は無名パッケージを「defpackage」と表示するが、v956 の実際の型記述子は「Lg8;」。
                 DexSymbols.findClass("g8", loader)
             }
             val activity = DexSymbols.findClass("co.candyhouse.app.SesameActivity", loader)
@@ -554,8 +554,8 @@ class HookEntry : XposedModule() {
                 result
             })
             sesameAppearanceInstalled = true
-            // If the settings grant arrived after onCreate, Sesame has already painted its
-            // root with the light appearance. Replay the reviewed presentation method once.
+            // onCreate 後に設定の読み取りが許可された場合、セサミはルートビューをライト配色で描画済み。
+            // 確認済みの外観適用メソッドをもう一度だけ呼び出す。
             pendingActivity.get()?.takeUnless { it.isDestroyed || it.isFinishing }
                 ?.takeIf { activity.isInstance(it) }?.let { shown ->
                     val prefs = shown.getSharedPreferences("appearance", 0)
@@ -594,9 +594,8 @@ class HookEntry : XposedModule() {
                     continue
                 val itemView = parameters[0].compatibleField("itemView")
                 if (itemView.type != View::class.java || Modifier.isStatic(itemView.modifiers)) continue
-                // Run after the complete adapter binding, including offscreen prefetch/recycled
-                // rows.
-                // The reviewed host retains this public final method; its holder type is minified.
+                // 画面外で先読みした行や再利用した行も、アダプターのバインド完了後に処理する。
+                // 確認済みのホストではこの public final メソッドの名前は残るが、ホルダーの型名は短縮される。
                 intercept(
                     method,
                     Hooker { chain: Chain? ->

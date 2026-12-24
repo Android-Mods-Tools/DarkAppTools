@@ -12,6 +12,7 @@ import android.graphics.drawable.VectorDrawable
 import android.view.View
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import dev.ryuya.xposedkit.snapshotKeys
 import net.ryuya_dev.darkapps.compat.DexKitConfig
 import net.ryuya_dev.darkapps.compat.DexSymbols
 import net.ryuya_dev.darkapps.compat.UgreenBindings
@@ -25,7 +26,7 @@ import java.lang.reflect.Method
 import java.lang.reflect.Modifier
 import java.util.WeakHashMap
 
-/** Color roles specific to UgreenConnect's native screens and React Native device dashboard. */
+/** UgreenConnect のネイティブ画面と React Native 製のデバイスダッシュボードの配色を調整する。 */
 internal class UgreenAppearance {
     private val tabIcons = ColorMatrixColorFilter(
         floatArrayOf(
@@ -123,7 +124,7 @@ internal class UgreenAppearance {
     }
 
     fun removeFeedbackStyles() {
-        for (view in feedbackViews.keys.toList()) {
+        for (view in feedbackViews.snapshotKeys()) {
             view.evaluateJavascript("document.getElementById('dark-app-tools-feedback')?.remove()", null)
         }
         feedbackViews.clear()
@@ -270,11 +271,11 @@ internal class UgreenAppearance {
         }
         if (dark && theme == Resources.ID_NULL) return
         try {
-            // Android draws this preview before the app process starts and reads it on the next launch.
+            // Android は次回起動時にこのテーマを読み込み、アプリのプロセスが起動する前にプレビューを描画する。
             activity.splashScreen.setSplashScreenTheme(theme)
             prefs.edit().putBoolean("overridden", dark).apply()
         } catch (_: RuntimeException) {
-            // The in-app appearance still works when Android cannot save a starting theme.
+            // Android が起動テーマを保存できなくても、アプリ内の配色は調整できる。
         }
     }
 
@@ -405,7 +406,7 @@ internal class UgreenAppearance {
         intercept: (Executable, Hooker) -> Unit,
         unavailable: (String) -> Unit,
     ) {
-        // The account menu is composed with its own fixed light brush and explicit color roles.
+        // アカウントメニューは Compose で明るい色のブラシを固定し、各要素の色も個別に指定している。
         try {
             val loader = context.classLoader
             fun hostClass(name: String) = DexSymbols.findClass(name, loader)

@@ -10,6 +10,8 @@ import android.view.ViewTreeObserver.OnGlobalLayoutListener
 import android.view.Window
 import android.view.WindowInsetsController
 import android.webkit.WebView
+import dev.ryuya.xposedkit.snapshotKeys
+import dev.ryuya.xposedkit.snapshotPairs
 import net.ryuya_dev.darkapps.compat.DexSymbols
 import net.ryuya_dev.darkapps.compat.SesameBindings
 import net.ryuya_dev.darkapps.compat.compatibleName
@@ -24,8 +26,7 @@ internal class ConfigurationUnavailableException(
 ) : RuntimeException(message, cause)
 
 /*
- * One per supported app process. Settings are sampled at launch, avoiding destructive screen
- * recreation.
+ * 対象アプリのプロセスごとに一つ作成する。画面の再生成を避けるため、設定は起動時に読み込む。
  */
 class HostAppearance(
     context: Context,
@@ -127,7 +128,7 @@ class HostAppearance(
 
     private fun applyTheme(themed: Context) {
         if (webAppearance) {
-            // WebView reads the theme's isLightTheme attribute when it sets up the page.
+            // WebView はページの初期化時にテーマの isLightTheme 属性を参照する。
             themed.theme.applyStyle(android.R.style.Theme_Material_NoActionBar, true)
             return
         }
@@ -157,7 +158,7 @@ class HostAppearance(
             activity.javaClass.compatibleName() == "com.ugreen.iot.connect.ui.SplashActivity"
         ) {
             if (dark) {
-                // The host applies its post-splash theme during onCreate.
+                // ホストは onCreate でスプラッシュ画面終了後のテーマを適用する。
                 activity.window.setBackgroundDrawable(ColorDrawable(DarkPalette.BACKGROUND))
                 activity.findViewById<View>(android.R.id.content)?.setBackgroundColor(DarkPalette.BACKGROUND)
             }
@@ -178,11 +179,11 @@ class HostAppearance(
             else 0
         if (dark && theme == 0) return
         try {
-            // Android reads this saved launch theme before the next cold start.
+            // Android は次回のコールドスタート前に、ここで保存した起動テーマを読み込む。
             activity.splashScreen.setSplashScreenTheme(theme)
             prefs.edit().putBoolean("overridden", dark).apply()
         } catch (_: RuntimeException) {
-            // Keep the app launchable if the platform declines the theme override.
+            // OS がテーマの上書きを拒否してもアプリの起動を続ける。
         }
     }
 
@@ -212,7 +213,7 @@ class HostAppearance(
         if (!dark || root == null) return
         style(root)
         if (watched.containsKey(root)) return
-        // Layout events cover navigation, recycled list entries and text updates.
+        // レイアウトの変化を監視し、画面遷移やリスト項目の再利用、テキストの更新に対応する。
         val owner = WeakReference(root)
         val listener = OnGlobalLayoutListener { owner.get()?.let(::style) }
         root.viewTreeObserver.addOnGlobalLayoutListener(listener)
@@ -220,12 +221,12 @@ class HostAppearance(
     }
 
     internal fun exportRoots(): Array<WeakReference<View>> =
-        watched.keys.map { WeakReference(it) }.toTypedArray()
+        watched.snapshotKeys().map { WeakReference(it) }.toTypedArray()
 
     internal fun retire() {
         dark = false
         ugreen?.removeFeedbackStyles()
-        for ((root, listener) in watched) {
+        for ((root, listener) in watched.snapshotPairs()) {
             val tree = root.viewTreeObserver
             if (tree.isAlive) tree.removeOnGlobalLayoutListener(listener)
         }
@@ -266,7 +267,7 @@ class HostAppearance(
             data.putString("version", version)
             context.getContentResolver().call(app.uri()!!, "status", app.packageName, data)
         } catch (unavailable: RuntimeException) {
-            /* Optional status must never prevent the host from opening. */
+            /* 状態の通知に失敗してもホストの起動を妨げない。 */
         }
     }
 }
