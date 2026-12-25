@@ -6,11 +6,11 @@ import android.graphics.Bitmap
 import android.graphics.Bitmap.Config
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
-import java.util.LinkedHashMap
+import android.util.LruCache
 import kotlin.jvm.JvmRecord
 import kotlin.jvm.Synchronized
 
-/* Darkens only the reviewed, bundled UI artwork, never user photos or QR codes. */
+/* 確認済みの同梱画像だけを暗くし、利用者の写真や QR コードは変更しない。 */
 class DeviceArtwork(app: SupportedApp?) {
     private val names: MutableSet<String?>
     private val povo: Boolean
@@ -21,14 +21,9 @@ class DeviceArtwork(app: SupportedApp?) {
             "Key[resource=$resource, width=$width, height=$height, density=$density]"
     }
 
-    private val cache: MutableMap<DeviceArtwork.Key?, Bitmap?> =
-        object : LinkedHashMap<DeviceArtwork.Key?, Bitmap?>(32, .75f, true) {
-            override fun removeEldestEntry(
-                entry: MutableMap.MutableEntry<DeviceArtwork.Key?, Bitmap?>?
-            ): Boolean {
-                return size > 32
-            }
-        }
+    private val cache = object : LruCache<Key, Bitmap>(6 * 1024 * 1024) {
+        override fun sizeOf(key: Key, value: Bitmap) = value.allocationByteCount
+    }
 
     init {
         povo = app == SupportedApp.POVO
@@ -41,7 +36,7 @@ class DeviceArtwork(app: SupportedApp?) {
 
     @Synchronized
     fun map(resources: Resources, id: Int, drawable: Drawable?): Drawable? {
-        if (drawable !is BitmapDrawable || (id ushr 24) == 0 || (id ushr 24) == 0xff) return drawable
+        if (names.isEmpty() || drawable !is BitmapDrawable || (id ushr 24) == 0 || (id ushr 24) == 0xff) return drawable
         try {
             if (!names.contains(resources.getResourceEntryName(id))) return drawable
         } catch (missing: NotFoundException) {

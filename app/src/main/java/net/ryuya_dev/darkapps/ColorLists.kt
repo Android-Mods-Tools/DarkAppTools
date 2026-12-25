@@ -6,7 +6,7 @@ import java.util.LinkedHashMap
 import kotlin.jvm.JvmStatic
 import kotlin.jvm.Synchronized
 
-/* Parcel round-trip retains every original state specification, including custom app states. */
+/* Parcel を介してアプリ独自の状態を含むすべての状態指定を維持する。 */
 object ColorLists {
     private val foregroundCache: MutableMap<ColorStateList?, ColorStateList?>? = ColorLists.cache()
     private val ugreenForegroundCache = ColorLists.cache()

@@ -1,6 +1,6 @@
 package net.ryuya_dev.darkapps
 
-/** Preserve pre-migration text behavior using Kotlin whitespace and Regex operations. */
+/** Kotlin の空白判定と正規表現で移行前の挙動を保つ。 */
 internal object TextCompatibility {
     private fun isWhitespace(char: Char): Boolean =
         char.isWhitespace() && char != '\u00a0' && char != '\u2007' && char != '\u202f'
@@ -10,7 +10,7 @@ internal object TextCompatibility {
     fun isBlank(value: CharSequence): Boolean = value.all { isWhitespace(it) }
 
     fun split(value: String, regex: String): Array<String> {
-        // Compile even for empty input so malformed expressions still fail as before.
+        // 空文字でも従来どおり不正な正規表現を検出する。
         val separator = Regex(regex)
         if (value.isEmpty()) return arrayOf("")
         val parts = separator.split(value)

@@ -8,7 +8,7 @@ import java.util.WeakHashMap
 import kotlin.jvm.Synchronized
 import org.xmlpull.v1.XmlPullParser
 
-/* Only monochrome XML vector UI icons are tinted; multicolor assets and bitmaps stay intact. */
+/* 単色の XML ベクターアイコンだけを着色し、多色の画像とビットマップは維持する。 */
 class NeutralIcons {
     private var foreground: Int = DarkPalette.TEXT
 
@@ -61,8 +61,7 @@ class NeutralIcons {
                     for (i in 0 until xml.getAttributeCount()) {
                         val attr = xml.getAttributeName(i)
                         if (!(attr == "fillColor" || attr == "strokeColor")) continue
-                        // Resource references and theme-dependent selectors are left to the host
-                        // theme.
+                        // リソース参照とテーマ依存のセレクターはホスト側のテーマに任せる。
                         if (xml.getAttributeResourceValue(i, 0) != 0) return false
                         val color = xml.getAttributeIntValue(i, 0)
                         if ((color ushr 24) == 0) continue

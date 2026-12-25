@@ -2,7 +2,6 @@ package net.ryuya_dev.darkapps.compat
 
 import android.content.Context
 import android.database.ContentObserver
-import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import java.io.File
@@ -13,8 +12,9 @@ import java.util.WeakHashMap
 import net.ryuya_dev.darkapps.BackgroundExecutors
 import net.ryuya_dev.darkapps.BuildConfig
 import net.ryuya_dev.darkapps.ConfigurationAccess
+import net.ryuya_dev.darkapps.protectHost
 
-/** Reflection uses cached, APK-scoped proof. No DexKit bridge or Binder call in a hook callback. */
+/** 反射には APK ごとの検証結果を使い、フック内での探索や通信を避ける。 */
 object DexSymbols {
     private data class Group(
         val paths: List<String>,
@@ -59,10 +59,22 @@ object DexSymbols {
     @Volatile private var configured = false
     @Volatile private var prepared = false
     @Volatile private var reviewedHost = false
-    private val waiting = mutableListOf<() -> Unit>()
+    private class Waiter(val ready: () -> Unit, val failed: () -> Unit)
+
+    internal sealed interface Access {
+        class Ready(val paths: List<String>, val bindings: Map<String, String?>) : Access
+        object Pending : Access
+        object VersionMismatch : Access
+        class Failed(val retryAccess: Boolean = false) : Access
+    }
+
+    private val waiting = mutableListOf<Waiter>()
     private var pendingObserver: ObserverBinding? = null
     private var observerRegistered = false
     private val binderExecutor = BackgroundExecutors.serial("DexSymbolsBinder", daemon = true)
+    private val main by lazy { Handler(Looper.getMainLooper()) }
+    @Volatile private var retired = false
+    private val failedUnregister = mutableSetOf<() -> Unit>()
 
     private fun attachObserver(token: Any, unregister: () -> Unit) {
         synchronized(waiting) {
@@ -71,19 +83,35 @@ object DexSymbols {
         }
     }
 
-    /** 監視を無効にしてから、ロックの外で ContentObserver を解除する。 */
-    fun detachObserver() {
-        val binding =
-            synchronized(waiting) {
-                val current = pendingObserver
-                pendingObserver = null
-                observerRegistered = false
-                current
-            } ?: return
-        runCatching { binding.unregister() }
+    private fun release(unregister: () -> Unit) {
+        val success = try {
+            unregister()
+            true
+        } catch (_: IllegalArgumentException) {
+            true
+        } catch (failure: Throwable) {
+            if (failure is VirtualMachineError) throw failure
+            false
+        }
+        synchronized(failedUnregister) {
+            if (success) failedUnregister.remove(unregister) else failedUnregister.add(unregister)
+        }
     }
 
-    /** 登録中に監視が解除された場合は、登録完了直後に同じ監視対象を再度解除する。 */
+    /** 監視を無効にしてから、ロックの外で登録を解除する。 */
+    private fun detachLocked(): ObserverBinding? {
+        val current = pendingObserver
+        pendingObserver = null
+        observerRegistered = false
+        return current
+    }
+
+    fun detachObserver() {
+        val binding = synchronized(waiting) { detachLocked() } ?: return
+        release(binding.unregister)
+    }
+
+    /** 登録中に解除された場合は、登録完了直後にも同じ監視対象を解除する。 */
     internal fun registerPendingObserver(
         token: Any,
         register: () -> Unit,
@@ -93,64 +121,214 @@ object DexSymbols {
             if (pendingObserver?.token !== token) return false
             if (observerRegistered) return true
         }
-        // 登録と解除は Binder 通信を伴うため、待機リストのロックを保持しない。
-        if (runCatching { register() }.isFailure) return false
-        val detached = synchronized(waiting) {
-            if (pendingObserver?.token === token) {
-                observerRegistered = true
-                false
-            } else {
-                true
-            }
-        }
-        if (detached) {
-            runCatching { unregister() }
+        try {
+            register()
+        } catch (failure: Throwable) {
+            if (failure is VirtualMachineError) throw failure
             return false
         }
-        return true
+        synchronized(waiting) {
+            if (pendingObserver?.token === token) {
+                observerRegistered = true
+                return true
+            }
+        }
+        release(unregister)
+        return false
     }
 
-    /** テストや再初期化時に待機コールバックを解放しつつ失敗状態をリセットする。 */
     internal fun abortPendingAccess() {
-        detachObserver()
-        synchronized(waiting) {
+        val binding = synchronized(waiting) {
             waiting.clear()
             configured = false
+            prepared = false
+            reviewedHost = false
+            snapshot = Snapshot(snapshot.epoch + 1, emptyList())
+            detachLocked()
+        }
+        if (binding != null) {
+            if (binding.token is ContentObserver) main.removeCallbacksAndMessages(binding.token)
+            release(binding.unregister)
         }
     }
 
-    /** テスト用に現在待機中のコールバック数を返す。 */
-    internal fun pendingCallbackCount(): Int = synchronized(waiting) { waiting.size }
-
-    /** テスト用に待機コールバックを追加する。 */
-    internal fun enqueueWaitingForTest(action: () -> Unit) {
-        synchronized(waiting) { waiting += action }
+    internal fun retire(): Boolean {
+        retired = true
+        abortPendingAccess()
+        main.removeCallbacksAndMessages(null)
+        val stopped = BackgroundExecutors.stop(binderExecutor)
+        synchronized(failedUnregister) { failedUnregister.toList() }.forEach(::release)
+        return stopped && synchronized(failedUnregister) { failedUnregister.isEmpty() }
     }
 
-    /** テストで実際の ContentResolver を使わずに登録と解除の競合を再現する。 */
+    internal fun pendingCallbackCount(): Int = synchronized(waiting) { waiting.size }
+
+    internal fun enqueueWaitingForTest(action: () -> Unit) {
+        synchronized(waiting) { waiting += Waiter(action) {} }
+    }
+
     internal fun attachObserverForTest(token: Any, unregister: () -> Unit) {
         attachObserver(token, unregister)
     }
 
-    /** Unknown host versions wait for proof without blocking the application's main thread. */
-    fun whenPrepared(context: Context, requireProof: Boolean = false, action: () -> Unit) {
-        configure(context)
-        if (context.packageName !in DexKitConfig.HOSTS) {
-            action()
-            return
-        }
+    /** 既知版は従来どおり起動し、未知版と再接続時には検証結果の到着まで待つ。 */
+    internal fun whenPrepared(
+        context: Context,
+        info: android.content.pm.PackageInfo,
+        requireProof: Boolean,
+        onFailure: () -> Unit,
+        action: () -> Unit,
+    ) {
+        val pkg = context.packageName
+        if (retired || pkg !in DexKitConfig.HOSTS) return
+        val start: Boolean
+        val immediate: Boolean
         synchronized(waiting) {
-            if (!prepared && (requireProof || !reviewedHost)) {
-                waiting += action
-                return
+            start = !configured
+            if (start) {
+                val app = info.applicationInfo ?: context.applicationInfo
+                reviewedHost = info.longVersionCode in DexKitConfig.KNOWN_VERSIONS[pkg].orEmpty()
+                val bindings = if (reviewedHost) emptyMap()
+                    else DexKitConfig.CLASSES_BY_TARGET[pkg].orEmpty().associate { "C:$it" to null }
+                val paths = listOf(app.sourceDir) + app.splitSourceDirs.orEmpty()
+                snapshot = Snapshot(snapshot.epoch + 1, listOf(Group(paths, bindings)))
+                configured = true
             }
+            immediate = prepared || (!requireProof && reviewedHost)
+            if (!immediate) waiting += Waiter(action, onFailure)
         }
-        action()
+        if (start) awaitAccess(context.applicationContext ?: context)
+        if (immediate) protectHost(action)
     }
 
-    /**
-     * Used to lift an exact application-version gate only if its complete recorded contract holds.
-     */
+    private fun read(context: Context): Access {
+        val result = try {
+            val client = context.contentResolver.acquireUnstableContentProviderClient(ConfigurationAccess.dexkitUri)
+                ?: return Access.Failed(retryAccess = true)
+            client.use { it.call("bindings", context.packageName, null) }
+                ?: return Access.Failed(retryAccess = true)
+        } catch (_: Exception) {
+            return Access.Failed(retryAccess = true)
+        }
+        return decodeAccess(
+            context.packageName, snapshot.groups.singleOrNull()?.paths.orEmpty(),
+            result.getInt("moduleVersion"), result.getBoolean("ready"), result.getBoolean("failed"),
+            result.getByteArray("snapshot"),
+        )
+    }
+
+    internal fun decodeAccess(
+        packageName: String, expectedPaths: List<String>, version: Int,
+        ready: Boolean, failed: Boolean, bytes: ByteArray?,
+    ): Access {
+        if (version != BuildConfig.VERSION_CODE) return Access.VersionMismatch
+        if (failed) return Access.Failed()
+        if (!ready) return Access.Pending
+        if (bytes == null) return Access.Failed()
+        return try {
+            val decoded = GenerationStore.decode(bytes)
+            if (decoded.state != "ready") return Access.Failed()
+            val prefix = "$packageName|"
+            val values = decoded.bindings.filterKeys { it.startsWith(prefix) }.mapKeys { it.key.removePrefix(prefix) }
+            if (expectedPaths.isEmpty() || values["paths.count"]?.toIntOrNull() != expectedPaths.size ||
+                expectedPaths.indices.any { values["paths.$it"] != expectedPaths[it] }
+            ) return Access.Failed()
+            Access.Ready(expectedPaths, values.filterKeys {
+                it.startsWith("C:") || it.startsWith("M:") || it.startsWith("F:")
+            })
+        } catch (_: Exception) {
+            Access.Failed()
+        }
+    }
+
+    private fun awaitAccess(context: Context) {
+        DexRuntimeCache.configure(context)
+        val uri = ConfigurationAccess.dexkitUri
+        val deadline = android.os.SystemClock.uptimeMillis() + 15_000L
+        lateinit var observer: ContentObserver
+        fun active() = synchronized(waiting) { !retired && pendingObserver?.token === observer }
+
+        fun finish(result: Access) {
+            if (result == Access.Pending) return
+            synchronized(waiting) {
+                if (!active()) return
+                main.postAtTime({
+                    protectHost {
+                        val success = result is Access.Ready && android.os.SystemClock.uptimeMillis() < deadline
+                        val binding: ObserverBinding
+                        val actions = synchronized(waiting) {
+                            if (!active()) return@protectHost
+                            binding = checkNotNull(detachLocked())
+                            main.removeCallbacksAndMessages(observer)
+                            prepared = success
+                            configured = success
+                            if (success && result is Access.Ready) {
+                                val group = Group(result.paths, result.bindings)
+                                snapshot = Snapshot(snapshot.epoch + 1, listOf(group))
+                            }
+                            waiting.toList().also { waiting.clear() }
+                        }
+                        release(binding.unregister)
+                        actions.forEach { waiter ->
+                            if (!retired) protectHost(if (success) waiter.ready else waiter.failed)
+                        }
+                    }
+                }, observer, android.os.SystemClock.uptimeMillis())
+            }
+        }
+
+        fun dispatch(action: () -> Unit) {
+            synchronized(waiting) {
+                if (!active()) return
+                binderExecutor.execute {
+                    if (!active()) return@execute
+                    try {
+                        action()
+                    } catch (failure: Throwable) {
+                        if (failure is VirtualMachineError) throw failure
+                        finish(Access.Failed())
+                    }
+                }
+            }
+        }
+        observer = object : ContentObserver(null) {
+            override fun onChange(selfChange: Boolean) {
+                protectHost { dispatch { finish(read(context)) } }
+            }
+        }
+        val unregister = { context.contentResolver.unregisterContentObserver(observer) }
+        attachObserver(observer, unregister)
+
+        fun attempt(retry: Int) {
+            val initial = read(context)
+            if (initial != Access.Pending && !(initial is Access.Failed && initial.retryAccess)) {
+                finish(initial)
+                return
+            }
+            if (initial == Access.Pending && registerPendingObserver(
+                    observer, { context.contentResolver.registerContentObserver(uri, false, observer) }, unregister,
+                )) {
+                // 登録と最初の読み取りの間に発生した通知を取りこぼさない。待機継続は準備中だけ。
+                if (active()) finish(read(context))
+                return
+            }
+            if (!active()) return
+            if (retry == 0) protectHost { ConfigurationAccess.request(context) }
+            if (retry >= 5) {
+                finish(Access.Failed())
+                return
+            }
+            synchronized(waiting) {
+                if (active()) main.postDelayed({
+                    protectHost { dispatch { attempt(retry + 1) } }
+                }, observer, 250L shl retry)
+            }
+        }
+        main.postAtTime({ protectHost { finish(Access.Failed()) } }, observer, deadline)
+        dispatch { attempt(0) }
+    }
+
+    /** 検証済みの契約がすべて成立する場合のみ版の制限を緩める。 */
     fun provenTarget(loader: ClassLoader?): Boolean {
         if (!prepared) return false
         val data = group(loader)?.bindings ?: return false
@@ -165,146 +343,6 @@ object DexSymbols {
 
     private val owners = WeakHashMap<ClassLoader, Pair<Long, Group?>>()
 
-    fun configure(context: Context) {
-        if (
-            context.packageName != DexKitConfig.MODULE_ID &&
-                context.packageName !in DexKitConfig.HOSTS
-        )
-            return
-        synchronized(waiting) {
-            if (configured) return
-            configured = true
-        }
-        val appContext = context.applicationContext ?: context
-        DexRuntimeCache.configure(appContext)
-        // 検証済みバージョンは従来の起動経路を維持しつつバックグラウンドで準備する。
-        // 未知バージョンは DexKit の意味的検証結果が届くまで待機する。
-        val initial = mutableListOf<Group>()
-        for ((pkg, versions) in DexKitConfig.KNOWN_VERSIONS) {
-            try {
-                val info = appContext.packageManager.getApplicationInfo(pkg, 0)
-                val version = appContext.packageManager.getPackageInfo(pkg, 0).longVersionCode
-                if (pkg == appContext.packageName && version in versions) reviewedHost = true
-                val bindings =
-                    if (version in versions) emptyMap()
-                    else DexKitConfig.CLASSES_BY_TARGET[pkg].orEmpty().associate { "C:$it" to null }
-                initial += Group(listOf(info.sourceDir) + info.splitSourceDirs.orEmpty(), bindings)
-            } catch (_: Exception) {
-                /* 未インストールの対象アプリは無視する。 */
-            }
-        }
-        snapshot = Snapshot(snapshot.epoch + 1, initial)
-        val uri = ConfigurationAccess.dexkitUri
-        val main = Handler(Looper.getMainLooper())
-
-        fun callBindings(): Bundle? {
-            // 不安定クライアントを使い、モジュール更新で Provider が終了してもホストが道連れ終了しないようにする。
-            val client =
-                appContext.contentResolver.acquireUnstableContentProviderClient(uri) ?: return null
-            return try {
-                client.call("bindings", appContext.packageName, null)
-            } finally {
-                runCatching { client.close() }
-            }
-        }
-
-        fun read(): Boolean =
-            try {
-                val result = callBindings()
-                if (
-                    result?.getInt("moduleVersion") != BuildConfig.VERSION_CODE ||
-                        !result.getBoolean("ready")
-                ) {
-                    false
-                } else {
-                    val bytes = result.getByteArray("snapshot") ?: return false
-                    val raw = GenerationStore.decode(bytes).bindings
-                    val packages = raw.keys.map { it.substringBefore('|') }.distinct()
-                    val groups =
-                        packages.map { pkg ->
-                            val values =
-                                raw.filterKeys { it.startsWith("$pkg|") }
-                                    .mapKeys { it.key.substringAfter('|') }
-                            val paths =
-                                (0 until (values["paths.count"]?.toInt() ?: 0)).map {
-                                    checkNotNull(values["paths.$it"])
-                                }
-                            Group(
-                                paths,
-                                values.filterKeys {
-                                    it.startsWith("C:") ||
-                                        it.startsWith("M:") ||
-                                        it.startsWith("F:")
-                                },
-                            )
-                        }
-                    snapshot = Snapshot(snapshot.epoch + 1, groups)
-                    val actions =
-                        synchronized(waiting) {
-                            prepared = true
-                            waiting.toList().also { waiting.clear() }
-                        }
-                    actions.forEach { main.post(it) }
-                    true
-                }
-            } catch (_: Exception) {
-                false
-            }
-
-        val observer =
-            object : ContentObserver(main) {
-                override fun onChange(selfChange: Boolean) {
-                    val active = synchronized(waiting) { pendingObserver?.token === this }
-                    if (!active) return
-                    binderExecutor.execute {
-                        val stillActive = synchronized(waiting) { pendingObserver?.token === this }
-                        if (stillActive && read()) detachObserver()
-                    }
-                }
-            }
-        val unregister: () -> Unit = {
-            appContext.contentResolver.unregisterContentObserver(observer)
-        }
-        attachObserver(observer, unregister)
-
-        fun subscribe(): Boolean =
-            registerPendingObserver(
-                token = observer,
-                register = { appContext.contentResolver.registerContentObserver(uri, false, observer) },
-                unregister = unregister,
-            )
-
-        fun awaitAccess(retry: Int) {
-            val active = synchronized(waiting) { pendingObserver?.token === observer }
-            if (!active) return
-            if (read()) {
-                detachObserver()
-                return
-            }
-            if (subscribe()) {
-                if (read()) detachObserver()
-                return
-            }
-            val stillActive = synchronized(waiting) { pendingObserver?.token === observer }
-            if (!stillActive) return
-            if (retry == 0 && appContext.packageName in DexKitConfig.HOSTS) {
-                runCatching { ConfigurationAccess.request(appContext) }
-            }
-            if (retry < 5) {
-                main.postDelayed(
-                    { binderExecutor.execute { awaitAccess(retry + 1) } },
-                    250L shl retry,
-                )
-            } else {
-                // リトライ上限到達時は待機中コールバックを解放し、Context/Activity のリークを防ぐ。
-                abortPendingAccess()
-            }
-        }
-
-        // 初回の read() を含め、Binder 通信はすべてバックグラウンド専用エグゼキュータで非同期実行する。
-        binderExecutor.execute { awaitAccess(0) }
-    }
-
     private fun group(loader: ClassLoader?): Group? {
         if (loader == null) return null
         val current = snapshot
@@ -318,7 +356,7 @@ object DexSymbols {
         }
         val text = loader.toString()
         val matches = current.groups.filter { it.paths.any { path -> text.contains(path) } }
-        // Never use a similarly named class from another plugin or an ambiguous loader.
+        // 別のプラグインの同名クラスや曖昧なローダーは使わない。
         val found =
             if (matches.size > 1) Group(emptyList(), emptyMap(), true) else matches.singleOrNull()
         synchronized(owners) { owners[loader] = current.epoch to found }
@@ -355,8 +393,8 @@ object DexSymbols {
                     source.bindings[key]
                         ?: throw ClassNotFoundException("Unproven updated class: $name")
                 val resolved = Class.forName(actual, false, loader)
-                // A renamed plugin class can collide with a parent-loader class from another APK.
-                // Identity mappings retain Java's normal delegation for shared dependencies.
+                // 改名されたクラスが別の APK の親ローダー側と衝突する場合を除外する。
+                // 同名のままの共有依存は通常の委譲を維持する。
                 if (actual != name && group(resolved.classLoader) !== source) {
                     throw ClassNotFoundException("Updated class belongs to another APK: $name")
                 }
@@ -466,7 +504,7 @@ object DexSymbols {
         return owner.getField(name)
     }
 
-    /** Retain the caller's original overload/boxing resolver after translating a proved name. */
+    /** 検証済みの名前に変換してから、呼び出し側で多重定義と型変換を解決する。 */
     fun invocationName(owner: Class<*>, name: String, parameterCount: Int): String {
         var current: Class<*>? = owner
         while (current != null) {

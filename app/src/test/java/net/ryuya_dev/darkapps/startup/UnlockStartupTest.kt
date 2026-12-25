@@ -2,6 +2,9 @@ package net.ryuya_dev.darkapps.startup
 
 import dev.ryuya.xposedkit.CancelHandle
 import dev.ryuya.xposedkit.UnlockGate
+import dev.ryuya.xposedkit.HotReloadGate
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -99,5 +102,23 @@ class UnlockStartupTest {
         signal()
         assertEquals(0, calls)
         assertEquals(1, disposed)
+    }
+
+    @Test
+    fun retirementRetriesFailedUnlockReceiverRemoval() {
+        val gate = HotReloadGate()
+        var attempts = 0
+        var errors = 0
+        val handle = UnlockGate.run(
+            isUnlocked = { false },
+            subscribe = { CancelHandle { if (++attempts == 1) error("解除失敗") } },
+            onError = { errors++ },
+            onUnlocked = { error("取り消した初期化") },
+        )
+        gate.addRequiredRetireAction(handle)
+        assertFalse(gate.tryRetire {})
+        assertEquals(1, errors)
+        assertTrue(gate.tryRetire {})
+        assertEquals(2, attempts)
     }
 }

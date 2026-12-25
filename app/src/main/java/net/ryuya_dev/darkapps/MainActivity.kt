@@ -2,6 +2,7 @@ package net.ryuya_dev.darkapps
 
 import android.annotation.SuppressLint
 import android.app.LocaleManager
+import android.content.ActivityNotFoundException
 import android.content.DialogInterface
 import android.content.Intent
 import android.content.res.Configuration
@@ -36,7 +37,7 @@ import java.util.EnumMap
 import kotlin.jvm.JvmField
 import kotlin.math.round
 
-/* Material 3 settings with a non-interactive, synthetic color preview. */
+/* Material 3 の設定画面に操作を受け付けない配色見本を表示する。 */
 class MainActivity : AppCompatActivity() {
     private class PageState {
         @JvmField var status: MaterialTextView? = null
@@ -188,21 +189,19 @@ class MainActivity : AppCompatActivity() {
         open.setText(getString(R.string.open_target, getString(app.title)))
         open.setOnClickListener(
             android.view.View.OnClickListener { v: View? ->
-                val intent = getPackageManager().getLaunchIntentForPackage(app.packageName)
-                if (intent != null) startActivity(intent)
-                else Toast.makeText(this, R.string.not_installed, Toast.LENGTH_SHORT).show()
+                launchExternal { packageManager.getLaunchIntentForPackage(app.packageName) }
             },
         )
         state.addView(open, buttonSize())
         val info = button(R.string.app_info)
         info.setOnClickListener(
             android.view.View.OnClickListener { v: View? ->
-                startActivity(
+                launchExternal {
                     Intent(
                         Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                         Uri.parse("package:" + app.packageName),
-                    ),
-                )
+                    )
+                }
             },
         )
         state.addView(info, buttonSize())
@@ -210,15 +209,32 @@ class MainActivity : AppCompatActivity() {
         reset.setOnClickListener(
             android.view.View.OnClickListener { v: View? ->
                 // 手動リセット時刻は直後の再起動で参照されるため同期保存する。
-                app.settings(this)!!.edit().putLong("reset", System.currentTimeMillis()).commit()
-                // 中断状態を含む DexKit キャッシュもリセットして再探索を可能にする。
-                runCatching {
+                val saved = app.settings(this)!!.edit().putLong("reset", System.currentTimeMillis()).commit()
+                val accepted = saved && runCatching {
                     contentResolver.call(ConfigurationAccess.dexkitUri, "reset", app.packageName, null)
-                }
-                changed(app)
+                        ?.getBoolean("reset") == true
+                }.getOrDefault(false)
+                if (accepted) changed(app)
+                else Toast.makeText(this, R.string.reset_failed, Toast.LENGTH_SHORT).show()
             },
         )
         state.addView(reset, buttonSize())
+    }
+
+    private fun launchExternal(intent: () -> Intent?) {
+        val message = try {
+            val target = intent()
+            if (target != null) {
+                startActivity(target)
+                return
+            }
+            R.string.not_installed
+        } catch (_: ActivityNotFoundException) {
+            R.string.launch_failed
+        } catch (_: SecurityException) {
+            R.string.launch_failed
+        }
+        Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
     }
 
     private fun changed(app: SupportedApp) {
@@ -338,12 +354,12 @@ class MainActivity : AppCompatActivity() {
         val source = button(R.string.github)
         source.setOnClickListener(
             android.view.View.OnClickListener { v: View? ->
-                startActivity(
+                launchExternal {
                     Intent(
                         Intent.ACTION_VIEW,
                         Uri.parse("https://github.com/OneUI-Mods/DarkAppTools"),
-                    ),
-                )
+                    )
+                }
             },
         )
         app.addView(source, buttonSize())
@@ -375,7 +391,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        // A rootless host can be reinstalled while this settings activity is in the background.
+        // 設定画面が背面にある間に対象アプリが再インストールされる場合がある。
         ConfigurationAccess.grant(this)
         for (app in SupportedApp.entries) refreshStatus(app)
     }

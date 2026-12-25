@@ -13,7 +13,7 @@ import android.os.Process
 import kotlin.jvm.JvmField
 import kotlin.jvm.JvmStatic
 
-/* Per-app appearance settings. Runtime writes are limited to that app's installed UID. */
+/* アプリ別の外観設定。実行状態の書き込みは該当アプリの UID に限定する。 */
 class ConfigProvider : ContentProvider() {
     override fun onCreate(): Boolean {
         return true
@@ -107,7 +107,7 @@ class ConfigProvider : ContentProvider() {
 
         @JvmStatic
         fun changed(c: Context, app: SupportedApp) {
-            c.getContentResolver().notifyChange(app.uri()!!, null)
+            c.getContentResolver().notifyChange(app.uri()!!, null, 0)
         }
     }
 }

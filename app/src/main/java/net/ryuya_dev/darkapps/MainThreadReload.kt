@@ -6,7 +6,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 
-/** Invoke teardown on the owner thread, or decline before teardown starts. */
+/** 所有スレッドで解除処理を開始できなければ、退避を拒否する。 */
 internal object MainThreadReload {
     fun run(main: Handler, retire: () -> Boolean): Boolean {
         if (Looper.myLooper() === main.looper) return retire()
@@ -14,16 +14,17 @@ internal object MainThreadReload {
         val complete = CountDownLatch(1)
         var result = false
         var failure: Throwable? = null
-        if (!main.post {
-                if (!state.compareAndSet(WAITING, RUNNING)) return@post
-                try {
-                    result = retire()
-                } catch (error: Throwable) {
-                    failure = error
-                } finally {
-                    complete.countDown()
-                }
-            }) return false
+        val task = Runnable {
+            if (!state.compareAndSet(WAITING, RUNNING)) return@Runnable
+            try {
+                result = retire()
+            } catch (error: Throwable) {
+                failure = error
+            } finally {
+                complete.countDown()
+            }
+        }
+        if (!main.post(task)) return false
         var interrupted = false
         try {
             val completed = try {
@@ -33,8 +34,11 @@ internal object MainThreadReload {
                 false
             }
             if (!completed) {
-                if (state.compareAndSet(WAITING, CANCELLED)) return false
-                // Once teardown starts, reporting cancellation would leave the old code disabled.
+                if (state.compareAndSet(WAITING, CANCELLED)) {
+                    main.removeCallbacks(task)
+                    return false
+                }
+                // 解除開始後の中断は旧世代を停止したままにするため、完了まで待つ。
                 while (complete.count != 0L) {
                     try {
                         complete.await()

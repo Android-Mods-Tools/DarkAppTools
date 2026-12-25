@@ -6,7 +6,7 @@ import org.luckypray.dexkit.DexKitBridge
 import org.luckypray.dexkit.result.FieldUsingType
 import org.luckypray.dexkit.result.MethodData
 
-/** The drawable fill and RecyclerView contracts consumed by the povo view styling hooks. */
+/** povo のビューの配色に使う塗り色と RecyclerView の契約を確認する。 */
 internal object PovoBindings {
     const val SHAPE = "Md.g"
     const val STATE = "Md.g\$b"

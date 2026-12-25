@@ -55,4 +55,6 @@
     <string name="povo_preview_detail">1.00 GB · プレビュー</string>
     <string name="start_on_boot">端末起動時に自動起動</string>
     <string name="start_on_boot_detail">初回ロック解除後に設定を準備します。OFFでも、対象アプリを開いたときの設定取得は引き続き使えます。</string>
+    <string name="launch_failed">指定された画面を開けませんでした。</string>
+    <string name="reset_failed">保護とキャッシュをリセットできませんでした。</string>
 </resources>

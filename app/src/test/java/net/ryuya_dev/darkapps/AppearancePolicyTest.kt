@@ -58,13 +58,13 @@ class AppearancePolicyTest {
 
     @Test
     fun crashWindowExpiresAndRequiresThreeCrashes() {
-        val a = CrashWindow.record(1000, 0, 0)
-        assertFalse(a!!.blocked())
-        val b = CrashWindow.record(2000, a.start, a.count)
-        assertFalse(b!!.blocked())
-        val c = CrashWindow.record(3000, b.start, b.count)
-        assertTrue(c!!.blocked())
-        assertEquals(1, CrashWindow.record(130001, c.start, c.count)!!.count)
-        assertEquals(1, CrashWindow.record(100, c.start, c.count)!!.count)
+        val first = CrashWindow.record(1000, CrashWindow.State(emptyList()))
+        assertFalse(first.blocked())
+        val second = CrashWindow.record(2000, first)
+        assertFalse(second.blocked())
+        val third = CrashWindow.record(3000, second)
+        assertTrue(third.blocked())
+        assertEquals(1, CrashWindow.record(130001, third).count)
+        assertEquals(1, CrashWindow.record(100, third).count)
     }
 }

@@ -12,6 +12,7 @@ class ModuleApplication : Application() {
                 .setPrecondition { _, _ -> isMaterialYouEnabled(this) }
                 .build()
         DynamicColors.applyToActivitiesIfAvailable(this, options)
+        BootSettings.sync(this)
         FrameworkServiceConnection.register(this)
     }
 }

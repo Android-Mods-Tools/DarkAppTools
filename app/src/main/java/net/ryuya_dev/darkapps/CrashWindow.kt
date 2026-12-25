@@ -1,37 +1,24 @@
 package net.ryuya_dev.darkapps
 
-import dev.ryuya.xposedkit.CrashGuardPolicy as KitCrashGuardPolicy
-import dev.ryuya.xposedkit.CrashGuardState
-import kotlin.jvm.JvmRecord
-import kotlin.jvm.JvmStatic
-
-/** 強制停止を除き、確認できたホストのクラッシュだけを集計する。 */
+/** 直近のクラッシュ時刻を発生順に最大三件分残す。 */
 object CrashWindow {
     private const val WINDOW_MS = 120_000L
+    private const val LIMIT = 3
 
-    @JvmStatic
-    fun record(now: Long, start: Long, count: Int): CrashWindow.State? {
-        if (now < start || now - start > WINDOW_MS || count == 0) return State(now, 1)
-        // 共有側が加算しない上限到達後や範囲外の保存値でも、従来どおり確定分を加算する。
-        if (count < 0 || count >= KitCrashGuardPolicy.DEFAULT_MAX_STRIKES) return State(start, count + 1)
-
-        val current = CrashGuardState(strikes = count, lastAttemptAtMs = start)
-        val (_, next) = KitCrashGuardPolicy.evaluateBegin(
-            current = current,
-            moduleVersion = current.moduleVersion,
-            scopeSignature = current.scopeSignature,
-            nowMs = now,
-            strikeWindowMs = WINDOW_MS,
-        )
-        return State(next.windowStartAtMs, next.strikes)
+    data class State(val timestamps: List<Long>) {
+        val start get() = timestamps.firstOrNull() ?: 0L
+        val count get() = timestamps.size
+        fun blocked() = count >= LIMIT
     }
 
-    @JvmRecord
-    data class State(val start: Long, val count: Int) {
-        fun blocked(): Boolean {
-            return count >= KitCrashGuardPolicy.DEFAULT_MAX_STRIKES
-        }
+    /** 旧形式では個々の発生時刻が不明なため、既知の開始時刻で件数を引き継ぐ。 */
+    fun restore(saved: String?, start: Long, count: Int): State {
+        val times = saved?.split(',')?.mapNotNull(String::toLongOrNull)
+        return State(times?.takeLast(LIMIT) ?: List(count.coerceIn(0, LIMIT)) { start })
+    }
 
-        override fun toString(): String = "State[start=$start, count=$count]"
+    fun record(now: Long, previous: State): State {
+        val recent = previous.timestamps.filter { now >= it && now - it in 0..WINDOW_MS }
+        return State((recent + now).takeLast(LIMIT))
     }
 }

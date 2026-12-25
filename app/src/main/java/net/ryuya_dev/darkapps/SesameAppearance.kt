@@ -5,11 +5,11 @@ import android.content.res.Resources.NotFoundException
 import android.view.View
 import android.widget.TextView
 
-/* Reviewed Sesame search header; tint existing shapes without changing scrolling or geometry. */
+/* セサミの検索ヘッダーでは、形状とスクロールを保ったまま既存の背景を着色する。 */
 class SesameAppearance {
     companion object {
-        // The Sesame 3.0.266 WebView page background, verified from the rendered device screen.
-        const val WEB_PAGE_BACKGROUND: Int = -0xdbdbd8 // #242428
+        // セサミ 3.0.266 の実機画面で確認した WebView の背景色。
+        const val WEB_PAGE_BACKGROUND: Int = -0xdbdbd8 // 背景色 #242428
     }
 
     fun surface(view: View) {
@@ -22,8 +22,8 @@ class SesameAppearance {
             return
         }
         if (name == "appBarLayout") {
-            // AppBarLayout replaces the XML ColorDrawable with its bundled Material shape.
-            // View tint covers that fill through its public API, preserving the host drawable.
+            // AppBarLayout は XML の単色背景を Material の図形に置き換える。
+            // ビューの色調整機能を使い、ホストの背景画像を維持する。
             background(view, DarkPalette.BACKGROUND)
         } else if (name == "searchEditText" && view is TextView) {
             background(view, DarkPalette.SURFACE)

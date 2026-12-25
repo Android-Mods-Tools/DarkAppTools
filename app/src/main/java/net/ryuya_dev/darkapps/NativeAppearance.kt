@@ -18,7 +18,7 @@ import java.util.Collections
 import java.util.IdentityHashMap
 import java.util.WeakHashMap
 
-/* Styles existing native views without replacing listeners, content or layout parameters. */
+/* 既存のビューの配色だけを変更し、リスナー、内容、レイアウトは維持する。 */
 class NativeAppearance(
     icons: NeutralIcons,
     app: SupportedApp?,
@@ -61,7 +61,7 @@ class NativeAppearance(
     @Throws(ReflectiveOperationException::class)
     private fun visit(view: View?) {
         if (view == null) return
-        // Bitmaps, QR codes, camera previews and embedded Chromium surfaces are never recolored.
+        // ビットマップ、QR コード、カメラのプレビュー、Chromium の描画内容は変換しない。
         if (povo != null) povo.surface(view)
         if (sesame != null) sesame.surface(view)
         background(view.getBackground())
@@ -70,7 +70,7 @@ class NativeAppearance(
             val mapped = ColorLists.map(old, false)
             if (mapped !== old) view.setBackgroundTintList(mapped)
         }
-        val brightAccent = brightAccent(view)
+        val brightAccent = (view is ImageView || view is TextView) && brightAccent(view)
         if (view is ImageView) {
             icons.contrast(view.getDrawable(), brightAccent)
             val tint = view.getImageTintList()
@@ -109,7 +109,7 @@ class NativeAppearance(
 
     @Throws(ReflectiveOperationException::class)
     private fun brightAccent(view: View?): Boolean {
-        // Dark text on a yellow call-to-action must remain readable; photographs are not sampled.
+        // 黄色のボタン上では暗い文字を残す。写真からは色を取得しない。
         var view: View? = view
         var depth: Int = 0
         while (view != null && depth < 5) {

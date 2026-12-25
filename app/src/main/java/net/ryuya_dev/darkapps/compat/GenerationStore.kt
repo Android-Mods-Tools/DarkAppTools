@@ -27,15 +27,14 @@ class GenerationStore(
      * 確定済みの既存キャッシュを読み込む。
      * 未確定の中断状態（再試行可能回数未満）の場合は null を返し、再探索を促す。
      */
-    fun readExisting(generation: String): Result? {
-        val file = File(directory, digest(generation) + ".bin")
-        if (!file.exists()) return null
+    fun readExisting(generation: String): Result? = locked(generation) { file ->
+        if (!file.exists()) return@locked null
         val existing = read(file)
         if (existing.state == "interrupted") {
             val attempts = interruptedAttempts(existing)
-            return if (attempts >= maxInterruptedAttempts) Result("interrupted") else null
+            return@locked if (attempts >= maxInterruptedAttempts) Result("interrupted") else null
         }
-        return existing
+        existing
     }
 
     private fun <T> locked(generation: String, block: (File) -> T): T {
@@ -43,12 +42,13 @@ class GenerationStore(
         check(directory.isDirectory || directory.mkdirs() || directory.isDirectory) {
             "Cache directory unavailable"
         }
+        // 世代をまたぐ削除と読み書きを同じロックで直列化する。ロック自体は削除しない。
         val key = digest(generation)
         return synchronized(
-            locks.computeIfAbsent(File(directory, "$key.bin").absolutePath) { Any() },
+            locks.computeIfAbsent(directory.canonicalPath) { Any() },
         ) {
             FileChannel.open(
-                    File(directory, "$key.lock").toPath(),
+                    File(directory, ".store-lock").toPath(),
                     StandardOpenOption.CREATE,
                     StandardOpenOption.WRITE,
                 )
@@ -91,11 +91,10 @@ class GenerationStore(
     /**
      * 指定した最新世代以外の古いキャッシュファイル (.bin / .lock / .tmp) を削除する。
      */
-    fun pruneExcept(activeGeneration: String): Int {
-        if (!directory.isDirectory) return 0
+    fun pruneExcept(activeGeneration: String): Int = locked(activeGeneration) {
         val activeDigest = digest(activeGeneration)
         var removed = 0
-        val entries = directory.listFiles().orEmpty()
+        val entries = checkNotNull(directory.listFiles())
         for (entry in entries) {
             if (!entry.isFile) continue
             val name = entry.name
@@ -107,25 +106,25 @@ class GenerationStore(
                 removed++
             }
         }
-        return removed
+        removed
     }
 
     /**
      * 手動リセット時などにストア配下のキャッシュファイルを全消去し、再探索可能な状態に戻す。
      */
-    fun clear(): Int {
-        if (!directory.isDirectory) return 0
+    fun clear(): Int = locked("") {
         var removed = 0
-        for (entry in directory.listFiles().orEmpty()) {
+        for (entry in checkNotNull(directory.listFiles())) {
             if (!entry.isFile) continue
             val name = entry.name
             val isManagedFile =
                 name.endsWith(".bin") || name.endsWith(".lock") || name.endsWith(".tmp")
-            if (isManagedFile && entry.delete()) {
+            if (isManagedFile) {
+                check(entry.delete() || !entry.exists())
                 removed++
             }
         }
-        return removed
+        removed
     }
 
     data class ExternalClaim(val result: Result, val token: String?)

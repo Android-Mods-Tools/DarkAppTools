@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build and verify a signed release; private signing material never enters Git or output."""
+"""署名用の秘密情報を残さず、配布用 APK を作成して検証する。"""
 import argparse
 import hashlib
 import json
@@ -20,7 +20,16 @@ def run(*args, capture=False):
     )
 
 
-def validate(apk, tools):
+def check_no_v1_signature(names):
+    for entry in names:
+        directory, _, name = entry.upper().rpartition("/")
+        if directory == "META-INF" and (
+            name == "MANIFEST.MF" or name.endswith((".SF", ".RSA", ".DSA", ".EC"))
+        ):
+            raise RuntimeError("Unexpected V1 signature entry: " + entry)
+
+
+def validate(apk, tools, *, signed=False):
     badging = run(tools / "aapt2", "dump", "badging", apk, capture=True).stdout
     if (
         "name='net.ryuya_dev.darkapps'" not in badging
@@ -46,6 +55,8 @@ def validate(apk, tools):
         raise RuntimeError("Test component in release")
     with zipfile.ZipFile(apk) as archive:
         names = set(archive.namelist())
+        if signed:
+            check_no_v1_signature(names)
         prefix = "META-INF/xposed/"
         properties = archive.read(prefix + "module.prop").decode()
         if "minApiVersion=102" not in properties or "targetApiVersion=102" not in properties:
@@ -113,6 +124,7 @@ def main():
         run(
             tools / "apksigner",
             "sign",
+            "--v1-signing-enabled", "false",
             "--ks",
             signing / "release.keystore",
             "--ks-key-alias",
@@ -131,7 +143,7 @@ def main():
     ).stdout
     if CERTIFICATE not in signature:
         raise RuntimeError("Distribution certificate mismatch")
-    validate(target, tools)
+    validate(target, tools, signed=True)
     (dist / f"DarkAppTools-{version}-signature.txt").write_text(signature)
     source = dist / f"DarkAppTools-{version}-source.zip"
     run(

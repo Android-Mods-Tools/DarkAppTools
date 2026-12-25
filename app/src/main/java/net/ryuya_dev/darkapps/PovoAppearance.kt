@@ -10,6 +10,7 @@ import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.PictureDrawable
+import android.util.LruCache
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
@@ -29,7 +30,7 @@ import kotlin.jvm.JvmRecord
 import kotlin.math.max
 import kotlin.math.round
 
-/* Keep the host geometry and recolor only the reviewed UI surfaces and glyphs. */
+/* ホストの配置を保ち、確認済みの背景と記号だけを着色する。 */
 class PovoAppearance {
     @JvmRecord
     private data class Card(
@@ -88,10 +89,9 @@ class PovoAppearance {
     }
 
     private fun profileSurface(view: View) {
-        // The host's profile is a fragment over the home screen. Its #faf7f7f7 background
-        // is almost opaque in light mode, but exposes home content after dark conversion.
+        // プロフィールはホームに重なるため、半透明の背景を暗くすると背後が透ける。
         if (name(view) == "profile_list") {
-            // Data binding clears the XML tag. Find the fragment's actual root by its container.
+            // データバインディングで XML タグが消えるため、コンテナからルートを探す。
             var root: View? = view
             while (true) {
                 val parent = root!!.parent as? View ?: break
@@ -105,7 +105,7 @@ class PovoAppearance {
         }
         if (
             navigationRow(view) && insideProfile(view)
-        ) // Only the reviewed navigation rows, preserving their padding and click handlers.
+        ) // 確認済みの移動先の行だけを対象にし、余白とクリック処理は維持する。
          solidColor(view, DarkPalette.CARD)
     }
 
@@ -173,8 +173,12 @@ class PovoAppearance {
 
     private val outlined: MutableSet<View?>? =
         Collections.newSetFromMap<View?>(WeakHashMap<View?, Boolean?>())
-    private val pictures: MutableMap<Drawable?, MutableMap<Long?, Bitmap?>?> =
-        WeakHashMap<Drawable?, MutableMap<Long?, Bitmap?>?>()
+    private data class PictureKey(val sourceId: Long, val width: Int, val height: Int, val density: Int)
+    private val sourceIds = WeakHashMap<Drawable, Long>()
+    private var nextId = 0L
+    private val pictures = object : LruCache<PictureKey, Bitmap>(2 * 1024 * 1024) {
+        override fun sizeOf(key: PictureKey, value: Bitmap) = value.allocationByteCount
+    }
 
     private fun rasterizePicture(image: ImageView) {
         val source = image.getDrawable()
@@ -182,17 +186,15 @@ class PovoAppearance {
         val width = max(image.getWidth(), source.getIntrinsicWidth())
         val height = max(image.getHeight(), source.getIntrinsicHeight())
         if (width <= 0 || height <= 0 || width > 512 || height > 512) return
-        val size: Long = (width.toLong() shl 32) or height.toLong()
-        val sizes =
-            pictures.computeIfAbsent(source) { ignored: Drawable? -> HashMap<Long?, Bitmap?>() }
-        var bitmap = sizes!!.get(size)
+        val key = PictureKey(sourceIds.getOrPut(source) { ++nextId }, width, height, image.resources.displayMetrics.densityDpi)
+        var bitmap = pictures.get(key)
         if (bitmap == null) {
             bitmap = Bitmap.createBitmap(width, height, Config.ARGB_8888)
             bitmap.setDensity(image.getResources().getDisplayMetrics().densityDpi)
             val picture = (source as PictureDrawable).getPicture()
             if (picture == null) return
             Canvas(bitmap).drawPicture(picture, Rect(0, 0, width, height))
-            sizes!!.put(size, bitmap)
+            pictures.put(key, bitmap)
         }
         image.setImageDrawable(BitmapDrawable(image.getResources(), bitmap))
     }
@@ -200,12 +202,11 @@ class PovoAppearance {
     fun icon(image: ImageView, brightAccent: Boolean) {
         val name = name(image)
         var reviewed = PovoAppearance.MONOCHROME_VIEWS!!.contains(name)
-        // The account header reuses ivNavArrow for a yellow info image. Only tint the reviewed
-        // navigation chevrons and the address/payment pencils, preserving that colored indicator.
+        // ivNavArrow は黄色の案内画像にも使うため、確認済みの矢印と編集アイコンだけ着色する。
         if (name == "ivNavArrow" && image.getParent() is View)
             reviewed = navigationRow(image.parent as View)
         if (name == "icon") {
-            // Only the SMS/call glyphs inside the reviewed usage cards, not arbitrary ImageViews.
+            // 利用状況カード内の SMS と通話の記号だけを対象とする。
             var parent: View? = image
             while (parent != null) {
                 if (name(parent) == "telcoDetail") {
@@ -259,7 +260,7 @@ class PovoAppearance {
                                     )
                                 getStrokeColor = type.compatibleMethod("getStrokeColor")
                             } catch (ordinaryCard: NoSuchMethodException) {
-                                /* Surface contrast is sufficient for plain CardView. */
+                                /* 通常の CardView は背景色だけで十分なコントラストを確保できる。 */
                             }
                             return PovoAppearance.Card(
                                 type.compatibleMethod("getCardBackgroundColor"),
@@ -283,7 +284,7 @@ class PovoAppearance {
         private val SHAPES: ClassValue<PovoAppearance.Shape?> =
             object : ClassValue<PovoAppearance.Shape?>() {
                 override fun computeValue(type: Class<*>): PovoAppearance.Shape? {
-                    // DexKit provides the fill setter and state field for newer povo builds.
+                    // 新版の povo は DexKit で塗り色の設定メソッドと状態フィールドを解決する。
                     var parent: Class<*>? = type
                     while (parent != null) {
                         if (parent.compatibleName() != PovoBindings.SHAPE) {

@@ -6,6 +6,7 @@ import android.app.Application
 import android.app.Dialog
 import android.app.Instrumentation
 import android.content.Context
+import android.content.pm.PackageInfo
 import android.content.res.ColorStateList
 import android.content.res.Resources
 import android.content.res.Resources.Theme
@@ -21,6 +22,7 @@ import android.webkit.WebView
 import android.widget.ImageView
 import android.widget.TextView
 import dev.ryuya.xposedkit.AutoDeoptSession
+import dev.ryuya.xposedkit.CancelHandle
 import dev.ryuya.xposedkit.HookTransaction
 import dev.ryuya.xposedkit.HotReloadGate
 import dev.ryuya.xposedkit.InlineDeoptimizer
@@ -34,7 +36,6 @@ import net.ryuya_dev.darkapps.compat.compatibleDeclaredMethod
 import net.ryuya_dev.darkapps.compat.compatibleField
 import net.ryuya_dev.darkapps.compat.compatibleName
 import net.ryuya_dev.darkapps.startup.FirstUnlockGate
-import io.github.libxposed.api.XposedInterface.Chain
 import io.github.libxposed.api.XposedInterface.ExceptionMode
 import io.github.libxposed.api.XposedInterface.Hooker
 import io.github.libxposed.api.XposedModule
@@ -52,340 +53,227 @@ import java.util.WeakHashMap
 
 /** 対応アプリのメインプロセスで外観に関するフックだけを登録する。 */
 class HookEntry : XposedModule() {
-    private var appearance: HostAppearance? = null
-    private val firstUnlock = FirstUnlockGate()
-    private var installed: Boolean = false
-    private var app: SupportedApp? = null
-    private var listBindingInstalled: Boolean = false
-    private var sesameAppearanceInstalled = false
-    private var pendingActivity = WeakReference<Activity>(null)
+    private companion object {
+        const val CONNECTION_TIMEOUT_MS = 20_000L
+    }
+
+    private val connection = HostConnection(android.os.SystemClock::uptimeMillis)
     private val main = Handler(Looper.getMainLooper())
+    private val callbacks = Handler(Looper.getMainLooper())
     private val hotReloadGate = HotReloadGate { error ->
         log(Log.WARN, "DarkAppTools", "ホットリロード退避の後処理に失敗しました", error)
     }
-    private val hookTransaction = HookTransaction { error ->
-        log(Log.WARN, "DarkAppTools", "フック解除に失敗しました", error)
-    }
+    private val firstUnlock = FirstUnlockGate(hotReloadGate)
     private val pendingOldHooks = PendingOldHooks { error ->
         log(Log.WARN, "DarkAppTools", "旧世代フックの解除に失敗しました", error)
     }
-    private var retireCleanupRegistered = false
+    @Volatile private var appearance: HostAppearance? = null
+    private var app: SupportedApp? = null
     private var hostLoader: ClassLoader? = null
-    private val hookedMethods = Collections.synchronizedSet(LinkedHashSet<Method>())
-    private val deoptSessions = Collections.synchronizedList(mutableListOf<AutoDeoptSession>())
+    private var lifecycleInstalled = false
+    private var installed = false
+    private var retireCleanupRegistered = false
+    private var pendingActivity = WeakReference<Activity>(null)
+    private var reconnectState: Array<*>? = null
+    private var savedState: Array<*>? = null
+    private var ugreenBindingQueued = false
+    private val drawingTransactions = mutableListOf<HookTransaction>()
+    private val hookedMethods = linkedSetOf<Method>()
+    private val deoptSessions = mutableMapOf<AutoDeoptSession, CancelHandle>()
     private val sesameWebViews = Collections.newSetFromMap(WeakHashMap<WebView, Boolean>())
     private val sesamePageCallbacks = mutableSetOf<Method>()
-    private var reconnectState: Array<*>? = null
-    private var ugreenBindingQueued = false
-    private var settingsRetries = 0
-    private var settingsRetryScheduled = false
 
     override fun onPackageReady(param: PackageReadyParam) {
-        if (installed) return
+        if (lifecycleInstalled || hotReloadGate.isRetired) return
         val packageName = param.packageName
-        if (
-            !ProcessGuards.isEligibleAppProcess(
+        if (!ProcessGuards.isEligibleAppProcess(
                 packageName = packageName,
                 processName = Application.getProcessName(),
                 isFirstPackage = param.isFirstPackage,
                 requireMainProcess = true,
-            )
-        ) return
+            )) return
         app = SupportedApp.find(packageName) ?: return
         hostLoader = param.classLoader
-        installed = true
-        hotReloadGate.track()
         registerRetireCleanups()
-        installHooks(initial = true)
+        lifecycleInstalled = installLifecycle(initial = true)
     }
 
     private fun registerRetireCleanups() {
         if (retireCleanupRegistered) return
+        hotReloadGate.track()
         retireCleanupRegistered = true
-        hotReloadGate.addRetireAction { firstUnlock.cancel() }
-        hotReloadGate.addRetireAction { retireDeoptSessions() }
-        hotReloadGate.addRetireAction { DexSymbols.detachObserver() }
-        hotReloadGate.addRetireAction { pendingOldHooks.unhookAll() }
+        hotReloadGate.addRetireAction {
+            synchronized(callbacks) {
+                connection.cancel()
+                callbacks.removeCallbacksAndMessages(null)
+            }
+            pendingActivity.clear()
+            appearance?.retire()
+            pendingOldHooks.unhookAll()
+        }
+        hotReloadGate.addRequiredRetireAction { CrashGuard.retire() }
+        hotReloadGate.addRequiredRetireAction { DexSymbols.retire() }
     }
 
-    override fun onHotReloading(param: HotReloadingParam): Boolean {
-        return MainThreadReload.run(main) handOff@{
-            val host = appearance
-            if (host == null) {
-                val pending = reconnectState ?: return@handOff false
-                val retiredNow = hotReloadGate.tryRetire {
-                    param.setSavedInstanceState(pending)
-                    reconnectState = null
-                }
-                if (!retiredNow) return@handOff false
-                main.removeCallbacksAndMessages(null)
-                removeHooks()
-                return@handOff true
-            }
-            if (ProcessGuards.isIsolatedProcess() || Application.getProcessName() != host.app.packageName)
+    override fun onHotReloading(param: HotReloadingParam): Boolean =
+        MainThreadReload.run(main) handOff@{
+            val state = savedState ?: appearance?.let { arrayOf(it.context, it.exportRoots()) }
+                ?: reconnectState ?: return@handOff false
+            val host = state.firstOrNull() as? Context ?: return@handOff false
+            if (ProcessGuards.isIsolatedProcess() || Application.getProcessName() != host.packageName)
                 return@handOff false
-            val retiredNow = hotReloadGate.tryRetire {
-                param.setSavedInstanceState(arrayOf(host.context, host.exportRoots()))
+            // 必須解除の再試行時は保存ラムダが実行されないため、新しい要求にも引き継ぐ。
+            if (hotReloadGate.isRetired) param.setSavedInstanceState(state)
+            hotReloadGate.tryRetire {
+                param.setSavedInstanceState(state)
+                savedState = state
             }
-            if (!retiredNow) return@handOff false
-            // ホストを引き継ぐ場合、この世代のフックは新世代が oldHookHandles から解除する。
-            main.removeCallbacksAndMessages(null)
-            sesameWebViews.snapshotElements().forEach(SesameWebAppearance::remove)
-            sesameWebViews.clear()
-            host.retire()
-            return@handOff true
         }
-    }
 
     override fun onHotReloaded(param: HotReloadedParam) {
         pendingOldHooks.track(param.oldHookHandles)
         pendingOldHooks.unhookAfter {
             val state = param.savedInstanceState as? Array<*> ?: return
             val host = state.getOrNull(0) as? Context ?: return
-            if (
-                ProcessGuards.isIsolatedProcess() ||
-                    param.processName != host.packageName ||
-                    Application.getProcessName() != host.packageName
+            if (state.getOrNull(1) !is Array<*> || ProcessGuards.isIsolatedProcess() ||
+                param.processName != host.packageName || Application.getProcessName() != host.packageName
             ) return
             val supported = SupportedApp.find(host.packageName) ?: return
-            val roots = state.getOrNull(1) as? Array<*> ?: return
-            check(MainThreadReload.run(main) {
-                hotReloadGate.track()
-                registerRetireCleanups()
-                reconnectState = state
-                pendingOldHooks.unhookAll()
-                hostLoader = host.classLoader
-                installed = true
-                app = supported
-                val attach = attach@{
-                    if (hotReloadGate.isRetired || reconnectState !== state) return@attach
-                    if (!installHooks(initial = false)) return@attach
-                    reattach(host, roots, retries = 10)
+            protectHost {
+                check(MainThreadReload.run(main) {
+                    registerRetireCleanups()
+                    reconnectState = state
+                    pendingOldHooks.unhookAll()
+                    hostLoader = host.classLoader
+                    app = supported
+                    lifecycleInstalled = installLifecycle(initial = false)
+                    if (lifecycleInstalled) initialize(host)
+                    lifecycleInstalled
+                })
+            }
+        }
+    }
+
+    /** ライフサイクルだけを維持し、準備失敗後も次の画面表示から再接続できるようにする。 */
+    private fun installLifecycle(initial: Boolean) = feature(drawing = false) { intercept ->
+        if (initial) intercept(
+            Application::class.java.compatibleDeclaredMethod("attach", Context::class.java),
+            Hooker { chain ->
+                val result = chain.proceed()
+                protectHost { initialize(chain.getArg(0) as Context) }
+                result
+            },
+        )
+        intercept(
+            Instrumentation::class.java.compatibleDeclaredMethod(
+                "callActivityOnCreate", Activity::class.java, Bundle::class.java,
+            ),
+            Hooker { chain ->
+                val activity = chain.getArg(0) as Activity
+                protectHost {
+                    if (appearance == null) initialize(activity)
+                    appearance?.prepare(activity)
                 }
-                if (supported == SupportedApp.UGREEN) attach()
-                else DexSymbols.whenPrepared(host, requireProof = true, action = attach)
-                true
-            }) { "Dark App Tools host main thread was unavailable" }
-        }
-    }
-
-    private fun reattach(host: Context, roots: Array<*>, retries: Int) {
-        if (hotReloadGate.isRetired) return
-        initializePrepared(host)
-        val ready = appearance
-        if (ready == null) {
-            // パッケージ更新直後は設定 URI のアクセス権が一時的に失われることがある。
-            if (retries > 0) main.postDelayed({ reattach(host, roots, retries - 1) }, 350L)
-            else removeHooks()
-            return
-        }
-        ready.restoreRoots(roots)
-        reconnectState = null
-        log(4, "DarkAppTools", "ONEUI_MODS_HOT_RELOAD package=${BuildConfig.APPLICATION_ID} " +
-            "version=${BuildConfig.VERSION_CODE} pid=${Process.myPid()}")
-    }
-
-    private fun installHooks(initial: Boolean): Boolean {
-        try {
-            if (initial) intercept(
-                Application::class.java.compatibleDeclaredMethod("attach", Context::class.java),
-                Hooker { chain ->
-                    val result = chain.proceed()
-                    initialize(chain.getArg(0) as Context)
-                    result
-                },
-            )
-            intercept(
-                Instrumentation::class
-                    .java
-                    .compatibleDeclaredMethod(
-                        "callActivityOnCreate",
-                        Activity::class.java,
-                        Bundle::class.java,
-                    ),
-                Hooker { chain: Chain? ->
-                    val activity: Activity? = chain!!.getArg(0) as Activity?
-                    if (appearance == null) initialize(activity!!)
-                    if (appearance != null) appearance!!.prepare(activity!!)
-                    val result = chain!!.proceed()
-                    val host = appearance
-                    if (host != null) host.activityCreated(activity!!)
-                    else rememberActivity(activity!!)
-                    result
-                },
-            )
-            intercept(
-                Instrumentation::class
-                    .java
-                    .compatibleDeclaredMethod("callActivityOnResume", Activity::class.java),
-                Hooker { chain: Chain? ->
-                    val result = chain!!.proceed()
-                    val activity: Activity? = chain!!.getArg(0) as Activity?
+                val result = chain.proceed()
+                protectHost { appearance?.activityCreated(activity) ?: rememberActivity(activity) }
+                result
+            },
+        )
+        intercept(
+            Instrumentation::class.java.compatibleDeclaredMethod("callActivityOnResume", Activity::class.java),
+            Hooker { chain ->
+                val result = chain.proceed()
+                val activity = chain.getArg(0) as Activity
+                protectHost {
                     val host = appearance
                     if (host == null) {
-                        rememberActivity(activity!!)
+                        rememberActivity(activity)
                         initialize(activity)
                     } else {
-                        host.window(activity!!.window)
-                        if (host.ugreen != null && host.dark()) DexSymbols.configure(host.context)
+                        host.window(activity.window)
+                        if (host.dark()) installUgreenHooks(host)
                     }
-                    result
+                }
+                result
+            },
+        )
+    }
+
+    private fun installHooks(): Boolean = feature { intercept ->
+        if (app == SupportedApp.SESAME) {
+            intercept(
+                WebView::class.java.compatibleDeclaredMethod("loadUrl", String::class.java),
+                Hooker { chain ->
+                    appearance?.prepareWebNavigation(chain.getThisObject() as WebView)
+                    chain.proceed()
                 },
             )
-            if (app == SupportedApp.SESAME) {
-                intercept(
-                    WebView::class.java.compatibleDeclaredMethod("loadUrl", String::class.java),
-                    Hooker { chain ->
-                        appearance?.prepareWebNavigation(chain!!.getThisObject() as WebView)
-                        chain!!.proceed()
-                    },
-                )
+        }
+        intercept(Dialog::class.java.compatibleDeclaredMethod("show"), Hooker { chain ->
+            val result = chain.proceed()
+            appearance?.window((chain.getThisObject() as Dialog).window)
+            result
+        })
+        for (arg in arrayOf(Int::class.javaPrimitiveType, ColorStateList::class.java)) {
+            intercept(TextView::class.java.compatibleDeclaredMethod("setTextColor", arg), Hooker { chain ->
+                val result = chain.proceed()
+                appearance?.style(chain.getThisObject() as View)
+                result
+            })
+        }
+        if (app == SupportedApp.POVO) {
+            intercept(View::class.java.compatibleDeclaredMethod("onAttachedToWindow"), Hooker { chain ->
+                val result = chain.proceed()
+                val view = chain.getThisObject() as View
+                val host = appearance
+                if (host != null && host.nativeViews.profileContent(view)) host.style(view)
+                result
+            })
+            val restyle = Hooker { chain ->
+                val result = chain.proceed()
+                val view = chain.getThisObject() as View
+                if (view.isAttachedToWindow) appearance?.style(view)
+                result
             }
-            intercept(
-                Dialog::class.java.compatibleDeclaredMethod("show"),
-                Hooker { chain: Chain? ->
-                    val result = chain!!.proceed()
-                    if (appearance != null)
-                        appearance!!.window((chain!!.getThisObject() as Dialog).getWindow())
-                    result
-                },
-            )
-            intercept(
-                Resources::class
-                    .java
-                    .compatibleDeclaredMethod(
-                        "getDrawable",
-                        Int::class.javaPrimitiveType,
-                        Theme::class.java,
-                    ),
-                Hooker { chain: Chain? ->
-                    val result: Drawable? = chain!!.proceed() as Drawable?
-                    if (appearance == null || !appearance!!.dark()) return@Hooker result
-                    val resources = chain.getThisObject() as Resources
-                    val id = chain.getArg(0) as Int
-                    val host = appearance!!
-                    val drawable = host.ugreen?.drawable(resources, id, result) ?: result
-                    host.icons.map(resources, id, drawable)
-                },
-            )
-            installDrawableHook()
-            // 行の再利用時には、再レイアウトを伴わずに文字色だけが変わることがある。
-            for (arg in
-                arrayOf<Class<*>?>(Int::class.javaPrimitiveType, ColorStateList::class.java)) {
-                intercept(
-                    TextView::class.java.compatibleDeclaredMethod("setTextColor", arg),
-                    Hooker { chain: Chain? ->
-                        val result = chain!!.proceed()
-                        if (appearance != null) appearance!!.style(chain!!.getThisObject() as View?)
-                        result
-                    },
-                )
-            }
-            // レイアウト後にアダプターがテキストを変えずに背景やアイコンを差し替えることがある。
-            // 生成途中のビューには触れず、ウィンドウに接続済みの povo のビューだけを再調整する。
-            intercept(
-                View::class.java.compatibleDeclaredMethod("onAttachedToWindow"),
-                Hooker { chain: Chain? ->
-                    val result = chain!!.proceed()
-                    val view: View? = chain!!.getThisObject() as View?
-                    if (appearance != null && appearance!!.nativeViews.profileContent(view))
-                        appearance!!.style(view)
-                    result
-                },
-            )
-            intercept(
-                View::class
-                    .java
-                    .compatibleDeclaredMethod("setBackgroundColor", Int::class.javaPrimitiveType),
-                Hooker { chain: Chain? ->
-                    val result = chain!!.proceed()
-                    restyleAttached(chain!!.getThisObject() as View)
-                    result
-                },
-            )
-            intercept(
-                View::class
-                    .java
-                    .compatibleDeclaredMethod("setBackgroundDrawable", Drawable::class.java),
-                Hooker { chain: Chain? ->
-                    val result = chain!!.proceed()
-                    restyleAttached(chain!!.getThisObject() as View)
-                    result
-                },
-            )
-            intercept(
-                View::class
-                    .java
-                    .compatibleDeclaredMethod(
-                        "setBackgroundTintList",
-                        ColorStateList::class.java,
-                    ),
-                Hooker { chain: Chain? ->
-                    val result = chain!!.proceed()
-                    restyleAttached(chain!!.getThisObject() as View)
-                    result
-                },
-            )
-            intercept(
-                ImageView::class
-                    .java
-                    .compatibleDeclaredMethod("setImageDrawable", Drawable::class.java),
-                Hooker { chain: Chain? ->
-                    val result = chain!!.proceed()
-                    restyleAttached(chain!!.getThisObject() as View)
-                    result
-                },
-            )
-            hookTransaction.commit()
-            return true
-        } catch (unsupported: ReflectiveOperationException) {
-            hookTransaction.rollback()
-            retireDeoptSessions()
-            hookedMethods.clear()
-            log(
-                6,
-                "DarkAppTools",
-                "Platform contract unavailable: " + unsupported.javaClass.getSimpleName(),
-            )
-            return false
+            intercept(View::class.java.compatibleDeclaredMethod("setBackgroundColor", Int::class.javaPrimitiveType), restyle)
+            intercept(View::class.java.compatibleDeclaredMethod("setBackgroundDrawable", Drawable::class.java), restyle)
+            intercept(View::class.java.compatibleDeclaredMethod("setBackgroundTintList", ColorStateList::class.java), restyle)
+            intercept(ImageView::class.java.compatibleDeclaredMethod("setImageDrawable", Drawable::class.java), restyle)
         }
     }
 
-    private fun restyleAttached(view: View) {
-        if (app == SupportedApp.POVO && appearance != null && view.isAttachedToWindow())
-            appearance!!.style(view)
-    }
-
-    /*
-     * Vector はスコープ内のホストで非公開 API へのアクセスを許可する。設定アプリからは呼び出さない。
-     */
     @SuppressLint("SoonBlockedPrivateApi")
-    private fun installDrawableHook() {
-        try {
+    private fun installDrawableHook(): Boolean {
+        val internal = feature { intercept ->
             val implementation = DexSymbols.findClass("android.content.res.ResourcesImpl")
             intercept(
                 implementation.compatibleDeclaredMethod(
-                    "loadDrawable",
-                    Resources::class.java,
-                    TypedValue::class.java,
-                    Int::class.javaPrimitiveType,
-                    Int::class.javaPrimitiveType,
-                    Theme::class.java,
+                    "loadDrawable", Resources::class.java, TypedValue::class.java,
+                    Int::class.javaPrimitiveType, Int::class.javaPrimitiveType, Theme::class.java,
                 ),
-                Hooker { chain: Chain? ->
-                    var result: Drawable? = chain!!.proceed() as Drawable?
-                    if (appearance == null || !appearance!!.dark()) return@Hooker result
-                    val resources: Resources? = chain!!.getArg(0) as Resources?
-                    val id: Int = chain!!.getArg(2) as Int
-                    val host = appearance!!
-                    result = host.artwork.map(resources!!, id, result)
-                    result = host.ugreen?.drawable(resources, id, result) ?: result
-                    host.icons.map(resources, id, result)
+                Hooker { chain ->
+                    val result = chain.proceed() as Drawable?
+                    mapDrawable(chain.getArg(0) as Resources, chain.getArg(2) as Int, result)
                 },
             )
-        } catch (unavailable: ReflectiveOperationException) {
-            log(5, "DarkAppTools", "Using native view fallback for drawable colors")
         }
+        if (internal) return true
+        return feature { intercept ->
+            intercept(
+                Resources::class.java.compatibleDeclaredMethod("getDrawable", Int::class.javaPrimitiveType, Theme::class.java),
+                Hooker { chain ->
+                    val result = chain.proceed() as Drawable?
+                    mapDrawable(chain.getThisObject() as Resources, chain.getArg(0) as Int, result)
+                },
+            )
+        }
+    }
+
+    private fun mapDrawable(resources: Resources, id: Int, original: Drawable?): Drawable? {
+        val host = appearance?.takeIf { it.dark() } ?: return original
+        val artwork = host.artwork.map(resources, id, original)
+        val drawable = host.ugreen?.drawable(resources, id, artwork) ?: artwork
+        return host.icons.map(resources, id, drawable)
     }
 
     private fun rememberActivity(activity: Activity) {
@@ -394,79 +282,154 @@ class HookEntry : XposedModule() {
 
     private fun initialize(context: Context) {
         val target = app ?: return
-        if (
-            hotReloadGate.isRetired ||
-                ProcessGuards.isIsolatedProcess() ||
-                context.packageName != target.packageName ||
-                Application.getProcessName() != target.packageName
+        if (installed || connection.pending || hotReloadGate.isRetired ||
+            ProcessGuards.isIsolatedProcess() || context.packageName != target.packageName ||
+            Application.getProcessName() != target.packageName
         ) return
         firstUnlock.run(context) {
+            if (installed || connection.pending || hotReloadGate.isRetired) return@run
             val host = context.applicationContext ?: context
-            if (target == SupportedApp.UGREEN) initializePrepared(host)
-            else DexSymbols.whenPrepared(host) { initializePrepared(host) }
+            val token = connection.begin(CONNECTION_TIMEOUT_MS)
+            val timeout = Runnable { protectHost { abort(token) } }
+            callbacks.postDelayed(timeout, CONNECTION_TIMEOUT_MS)
+            loadSettings(host, target, token, timeout, 0)
         }
     }
 
-    private fun initializePrepared(context: Context) {
-        val target = app ?: return
-        if (
-            hotReloadGate.isRetired ||
-                appearance != null ||
-                target.packageName != context.packageName ||
-                Application.getProcessName() != target.packageName
-        ) return
-        try {
-            val host = HostAppearance(context, target, ::observeSesameWebView)
-            appearance = host
-            if (host.dark()) {
-                if (target == SupportedApp.POVO) installListBinding(context.classLoader)
-                if (target == SupportedApp.SESAME) installSesameAppearanceBinding(host)
-                host.ugreen?.installReactHooks(host.context.classLoader, ::intercept, ::reportUgreenUnavailable)
-                // 準備済みなら後続のフックもその場で登録されるため、先に共通分の対象を確定する。
-                val coreMethods = synchronized(hookedMethods) { hookedMethods.toList() }
-                scheduleDeopt(context, "darkapps_${target.name.lowercase()}_core", coreMethods)
-                installUgreenHooks(host)
-            }
-            // 最初の Activity の描画開始後にフック対象の探索や URI のアクセス許可が完了することがある。
-            // ライト表示が選ばれている場合も起動テーマを元に戻す。
-            pendingActivity.get()?.takeUnless { it.isDestroyed || it.isFinishing }?.let { activity ->
-                host.prepare(activity)
-                host.activityCreated(activity)
-                if (target == SupportedApp.SESAME && host.dark()) {
-                    // URI のアクセス許可前に作成した WebView はライト配色のままになる。
-                    // 最初の Activity だけを再生成し、新しい WebView にダークテーマを読み込ませる。
-                    main.post {
-                        if (!hotReloadGate.isRetired && !activity.isDestroyed && !activity.isFinishing)
-                            activity.recreate()
+    private fun active(token: Long) = !hotReloadGate.isRetired && connection.active(token)
+
+    private fun post(token: Long, delay: Long = 0L, action: () -> Unit) {
+        // 退避時のキュー消去と同じロックで、旧ワーカーからの遅延登録を拒否する。
+        synchronized(callbacks) {
+            if (!active(token)) return
+            callbacks.postDelayed({
+                if (active(token)) protectHost {
+                    try {
+                        action()
+                    } catch (failure: Throwable) {
+                        if (connection.pending) abort(token)
+                        throw failure
                     }
                 }
-            }
-            pendingActivity.clear()
-        } catch (unavailable: ConfigurationUnavailableException) {
-            if (target == SupportedApp.SESAME && settingsRetries == 0)
-                Log.w("DarkAppTools", "Sesame initialization failed", unavailable)
-            if (hotReloadGate.isRetired || settingsRetryScheduled || settingsRetries == 5) return
-            if (settingsRetries == 0 || settingsRetries == 2)
-                runCatching { ConfigurationAccess.request(context) }
-            settingsRetryScheduled = true
-            main.postDelayed({
-                if (hotReloadGate.isRetired) return@postDelayed
-                settingsRetryScheduled = false
-                initializePrepared(context)
-            }, 250L shl settingsRetries++)
-            log(
-                5,
-                "DarkAppTools",
-                "Configuration access requested: " + unavailable.javaClass.getSimpleName(),
-            )
-        } catch (unexpected: Exception) {
-            // 設定プロバイダ以外の初期化例外では権限再要求ループを行わず、ログのみ残す。
-            log(
-                6,
-                "DarkAppTools",
-                "Host initialization aborted: " + unexpected.javaClass.getSimpleName(),
-            )
+            }, delay)
         }
+    }
+
+    private fun loadSettings(context: Context, target: SupportedApp, token: Long, timeout: Runnable, retry: Int) {
+        CrashGuard.submit {
+            if (!active(token)) return@submit
+            try {
+                val settings = readHostSettings(context, target)
+                val info = context.packageManager.getPackageInfo(target.packageName, 0)
+                if (!active(token)) return@submit
+                val guard = CrashGuard(context, settings.reset, info, { active(token) }) {
+                    post(token) { appearance?.stop("blocked") }
+                }
+                post(token) {
+                    val ready = {
+                        post(token) { initializePrepared(context, target, token, timeout, info, settings, guard) }
+                    }
+                    if (target == SupportedApp.UGREEN || !guard.allowed()) ready()
+                    else DexSymbols.whenPrepared(
+                        context, info, requireProof = reconnectState != null,
+                        onFailure = { post(token) { abort(token) } }, action = ready,
+                    )
+                }
+            } catch (_: ConfigurationUnavailableException) {
+                if (!active(token)) return@submit
+                if (retry == 0 || retry == 2) protectHost { ConfigurationAccess.request(context) }
+                post(token, 250L shl minOf(retry, 3)) { loadSettings(context, target, token, timeout, retry + 1) }
+            } catch (failure: Throwable) {
+                post(token) { abort(token) }
+                throw failure
+            }
+        }
+    }
+
+    private fun abort(token: Long) {
+        synchronized(callbacks) {
+            if (!connection.cancel(token)) return
+            callbacks.removeCallbacksAndMessages(null)
+        }
+        DexSymbols.abortPendingAccess()
+        appearance?.retire()
+        appearance = null
+        installed = false
+        ugreenBindingQueued = false
+        pendingActivity.clear()
+        releaseDrawing()
+    }
+
+    private fun releaseDrawing() {
+        sesamePageCallbacks.clear()
+        drawingTransactions.asReversed().forEach { it.releaseAll() }
+        drawingTransactions.clear()
+        hookedMethods.clear()
+        synchronized(deoptSessions) {
+            deoptSessions.entries.removeAll { (session, registration) ->
+                if (!session.awaitRetire(0L)) return@removeAll false
+                registration.cancel()
+                true
+            }
+        }
+    }
+
+    private fun initializePrepared(
+        context: Context, target: SupportedApp, token: Long, timeout: Runnable,
+        info: PackageInfo, settings: HostSettings, guard: CrashGuard,
+    ) {
+        if (!connection.pending || !active(token) || !lifecycleInstalled) return
+        val needsDrawing = guard.allowed() && settings.requestsDark(context)
+        if (needsDrawing && (!installHooks() || !installDrawableHook() || !active(token))) {
+            abort(token)
+            return
+        }
+        val host = HostAppearance(
+            context = context,
+            app = target,
+            packageInfo = info,
+            enabled = settings.enabled,
+            requestedDark = needsDrawing,
+            guard = guard,
+            active = { active(token) },
+            post = { post(token, action = it) },
+            clearWebStyles = ::clearWebStyles,
+            releaseDrawing = { post(token) { releaseDrawing() } },
+            observeSesameWebView = ::observeSesameWebView,
+        )
+        appearance = host
+        if (host.dark()) {
+            if (target == SupportedApp.POVO) feature { installListBinding(context.classLoader, it) }
+            if (target == SupportedApp.SESAME) feature { installSesameAppearanceBinding(host, it) }
+            host.ugreen?.let { ugreen ->
+                feature { ugreen.installReactHooks(context.classLoader, it, ::reportUgreenUnavailable) }
+            }
+            scheduleDeopt(context, "darkapps_${target.name.lowercase()}_core", hookedMethods.toList())
+            installUgreenHooks(host)
+        } else {
+            releaseDrawing()
+        }
+        pendingActivity.get()?.takeUnless { it.isDestroyed || it.isFinishing }?.let { activity ->
+            host.prepare(activity)
+            host.activityCreated(activity)
+            if (target == SupportedApp.SESAME && host.dark() && reconnectState == null) {
+                post(token) {
+                    if (host.dark() && !activity.isDestroyed && !activity.isFinishing) activity.recreate()
+                }
+            }
+        }
+        pendingActivity.clear()
+        val roots = reconnectState?.getOrNull(1) as? Array<*>
+        if (roots != null) host.restoreRoots(roots)
+        if (!connection.complete(token)) {
+            abort(token)
+            return
+        }
+        callbacks.removeCallbacks(timeout)
+        installed = true
+        reconnectState = null
+        if (roots != null) log(4, "DarkAppTools", "ONEUI_MODS_HOT_RELOAD package=${BuildConfig.APPLICATION_ID} " +
+            "version=${BuildConfig.VERSION_CODE} pid=${Process.myPid()}")
     }
 
     private fun reportUgreenUnavailable(component: String) {
@@ -478,37 +441,48 @@ class HookEntry : XposedModule() {
         if (ugreenBindingQueued) return
         ugreenBindingQueued = true
         val context = host.context
-        DexSymbols.whenPrepared(context) {
+        DexSymbols.whenPrepared(context, host.packageInfo, requireProof = true, onFailure = {
+            if (appearance === host) ugreenBindingQueued = false
+        }) {
             if (hotReloadGate.isRetired || appearance !== host || !host.dark()) return@whenPrepared
-            val before = synchronized(hookedMethods) { hookedMethods.toSet() }
-            ugreen.installProfileHooks(context, ::intercept, ::reportUgreenUnavailable)
-            ugreen.installAccountHooks(context, ::intercept, ::reportUgreenUnavailable)
-            val added = synchronized(hookedMethods) { hookedMethods.filter { it !in before } }
+            val before = hookedMethods.toSet()
+            feature { ugreen.installProfileHooks(context, it, ::reportUgreenUnavailable) }
+            feature { ugreen.installAccountHooks(context, host.packageInfo.longVersionCode, it, ::reportUgreenUnavailable) }
+            val added = hookedMethods.filter { it !in before }
             if (added.isNotEmpty()) scheduleDeopt(context, "darkapps_ugreen_profile", added)
             host.restoreRoots(host.exportRoots())
         }
     }
 
+    private fun clearWebStyles() {
+        sesameWebViews.snapshotElements().forEach { view -> protectHost { SesameWebAppearance.remove(view) } }
+        sesameWebViews.clear()
+    }
+
     private fun observeSesameWebView(view: WebView) {
-        if (!sesameWebViews.add(view)) return
+        if (appearance?.dark() != true || view in sesameWebViews) return
         val callback = view.webViewClient.javaClass.getMethod(
             "onPageFinished", WebView::class.java, String::class.java,
         )
-        if (sesamePageCallbacks.add(callback)) {
-            intercept(callback, Hooker { chain ->
-                val result = chain!!.proceed()
-                val web = chain.getArg(0) as? WebView
-                if (web != null && web in sesameWebViews) SesameWebAppearance.apply(web)
-                result
-            })
+        if (callback !in sesamePageCallbacks) {
+            val registered = feature { intercept ->
+                intercept(callback, Hooker { chain ->
+                    val result = chain.proceed()
+                    val web = chain.getArg(0) as? WebView
+                    if (appearance?.dark() == true && web != null && web in sesameWebViews)
+                        SesameWebAppearance.apply(web)
+                    result
+                })
+            }
+            if (!registered) return
+            sesamePageCallbacks.add(callback)
             appearance?.context?.let { scheduleDeopt(it, "darkapps_sesame_web", listOf(callback)) }
         }
-        // ホットリロード時にすでにページを表示している WebView にも適用する。
+        sesameWebViews.add(view)
         SesameWebAppearance.apply(view)
     }
 
-    private fun installSesameAppearanceBinding(host: HostAppearance) {
-        if (sesameAppearanceInstalled) return
+    private fun installSesameAppearanceBinding(host: HostAppearance, intercept: (Executable, Hooker) -> Unit) {
         try {
             val loader = host.context.classLoader
             val state = if (DexSymbols.provenClass(loader, SesameBindings.APPEARANCE_STATE)) {
@@ -516,7 +490,7 @@ class HookEntry : XposedModule() {
             } else {
                 // DexKit で外観クラスを特定できない場合、インストール済み APK で確認した
                 // バージョンと完全に一致するときだけクラス名を直接指定する。
-                val info = host.context.packageManager.getPackageInfo(host.app.packageName, 0)
+                val info = host.packageInfo
                 if (info.longVersionCode != 956L || info.versionName != "3.0.266") return
                 // JADX は無名パッケージを「defpackage」と表示するが、v956 の実際の型記述子は「Lg8;」。
                 DexSymbols.findClass("g8", loader)
@@ -524,7 +498,7 @@ class HookEntry : XposedModule() {
             val activity = DexSymbols.findClass("co.candyhouse.app.SesameActivity", loader)
             val methodName = DexSymbols.provenBinding(loader, SesameBindings.APPEARANCE_APPLY)
                 ?: run {
-                    val info = host.context.packageManager.getPackageInfo(host.app.packageName, 0)
+                    val info = host.packageInfo
                     if (info.longVersionCode == 956L && info.versionName == "3.0.266") "d"
                     else return
                 }
@@ -539,7 +513,7 @@ class HookEntry : XposedModule() {
             }
             val (constructor, darkField, coverField) = resolveSesameStateContract(state) ?: return
             intercept(setters.single(), Hooker { chain ->
-                val original = chain!!.getArg(0)
+                val original = chain.getArg(0)
                 val current = appearance
                 val result = if (current?.dark() == true && original != null && !darkField.getBoolean(original)) {
                     val cover = coverField.get(original)
@@ -553,7 +527,6 @@ class HookEntry : XposedModule() {
                     current.window((chain.getThisObject() as Activity).window)
                 result
             })
-            sesameAppearanceInstalled = true
             // onCreate 後に設定の読み取りが許可された場合、セサミはルートビューをライト配色で描画済み。
             // 確認済みの外観適用メソッドをもう一度だけ呼び出す。
             pendingActivity.get()?.takeUnless { it.isDestroyed || it.isFinishing }
@@ -573,8 +546,7 @@ class HookEntry : XposedModule() {
         }
     }
 
-    private fun installListBinding(loader: ClassLoader?) {
-        if (listBindingInstalled) return
+    private fun installListBinding(loader: ClassLoader?, intercept: (Executable, Hooker) -> Unit) {
         try {
             val adapter =
                 DexSymbols.findClass(
@@ -598,14 +570,12 @@ class HookEntry : XposedModule() {
                 // 確認済みのホストではこの public final メソッドの名前は残るが、ホルダーの型名は短縮される。
                 intercept(
                     method,
-                    Hooker { chain: Chain? ->
-                        val result = chain!!.proceed()
-                        if (appearance != null)
-                            appearance!!.style(itemView.get(chain!!.getArg(0)) as View?)
+                    Hooker { chain ->
+                        val result = chain.proceed()
+                        appearance?.style(itemView.get(chain.getArg(0)) as View?)
                         result
                     },
                 )
-                listBindingInstalled = true
                 return
             }
             log(
@@ -622,14 +592,44 @@ class HookEntry : XposedModule() {
         }
     }
 
-    private fun intercept(target: Executable, callback: Hooker) {
-        val handle = hook(target)
-            .setId("dark-app-tools")
-            .setExceptionMode(ExceptionMode.PROTECTIVE)
-            .intercept { chain -> hotReloadGate.invoke(chain) { callback.intercept(chain) } }
-        hookTransaction.addHook(handle)
-        if (target is Method) hookedMethods.add(target)
+    private fun feature(
+        drawing: Boolean = true,
+        register: ((Executable, Hooker) -> Unit) -> Unit,
+    ): Boolean {
+        val transaction = HookTransaction { log(Log.WARN, "DarkAppTools", "フック解除に失敗しました", it) }
+        val methods = mutableListOf<Method>()
+        val success = registerHooks(transaction, {
+            log(Log.WARN, "DarkAppTools", "フック登録を取り消しました", it)
+        }) {
+            register { target, callback ->
+                // 呼び出し側の任意機能探索用の例外処理に登録失敗を吸収させない。
+                try {
+                    val handle = hook(target)
+                        .setId("dark-app-tools")
+                        .setExceptionMode(ExceptionMode.PROTECTIVE)
+                        .intercept { chain ->
+                            hotReloadGate.invoke(chain) {
+                                drawingOnly(!drawing || appearance?.dark() == true, { chain.proceed() }) {
+                                    callback.intercept(chain)
+                                }
+                            }
+                        }
+                    transaction.addHook(handle)
+                    if (target is Method) methods.add(target)
+                    deoptimizeHookTarget(target)
+                } catch (failure: Exception) {
+                    throw RuntimeException("フック登録失敗", failure)
+                }
+            }
+        }
+        if (success) {
+            if (drawing) drawingTransactions.add(transaction)
+            hookedMethods.addAll(methods)
+        }
+        return success
+    }
 
+    private fun deoptimizeHookTarget(target: Executable) {
         val onError: (Executable, Throwable) -> Unit = { m, e ->
             log(Log.WARN, "DarkAppTools", "最適化解除に失敗しました: $m", e)
         }
@@ -654,22 +654,9 @@ class HookEntry : XposedModule() {
                 logTag = "DarkAppTools",
             )
             session.recordAll(methods)
-            deoptSessions.add(session)
+            deoptSessions[session] = hotReloadGate.addRequiredRetireAction(session.asRetireHandle())
             session.scheduleCallGraph(context)
         }
-    }
-
-    private fun retireDeoptSessions() {
-        synchronized(deoptSessions) {
-            deoptSessions.forEach { it.retire() }
-            deoptSessions.clear()
-        }
-    }
-
-    private fun removeHooks() {
-        retireDeoptSessions()
-        hookedMethods.clear()
-        hookTransaction.releaseAll()
     }
 }
 

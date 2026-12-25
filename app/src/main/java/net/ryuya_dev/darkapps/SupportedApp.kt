@@ -6,7 +6,7 @@ import android.net.Uri
 import kotlin.jvm.JvmField
 import kotlin.jvm.JvmStatic
 
-/* Explicitly reviewed host versions; unknown updates retain their original appearance. */
+/* 確認済みの対象バージョン。未知の版では検証できた機能だけを使う。 */
 enum class SupportedApp(
     packageName: String,
     key: String,
@@ -62,7 +62,7 @@ enum class SupportedApp(
     }
 
     fun settings(context: Context): SharedPreferences? {
-        // Each supported app owns an independent appearance configuration.
+        // 外観設定はアプリごとに独立して保持する。
         return context.getSharedPreferences("appearance_" + key, 0)
     }
 

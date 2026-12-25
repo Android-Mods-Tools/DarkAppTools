@@ -13,7 +13,7 @@ internal object SesameWebAppearance {
     private const val INDICATOR = "[aria-hidden=true]"
     private const val BAR = ".MuiBox-root:has(> $INDICATOR + $NAVIGATION > $ACTION)"
     private const val TABS = "$BAR > $NAVIGATION > $ACTION"
-    // The reviewed pages use these 96px SVGs as their decorative empty-state glyphs.
+    // 確認済みのページでは、空の状態を示す装飾にこの 96px の SVG を使う。
     private const val EMPTY_ICON = "#root .MuiBox-root > svg[width='96'][height='96']"
     private const val VISION_EMPTY = "$EMPTY_ICON:has(> path[d^='M12,20.2c-0.1,0-0.3-0.1'])"
     private const val CONTACTS_EMPTY = "$EMPTY_ICON:has(> path[d^='M18.8,19.8L18.8,19.3155'])"

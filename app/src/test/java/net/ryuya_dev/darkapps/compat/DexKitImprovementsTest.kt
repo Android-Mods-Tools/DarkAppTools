@@ -1,5 +1,6 @@
 package net.ryuya_dev.darkapps.compat
 
+import net.ryuya_dev.darkapps.BuildConfig
 import java.io.File
 import java.io.FileOutputStream
 import java.nio.file.Files
@@ -168,5 +169,27 @@ class DexKitImprovementsTest {
         } finally {
             DexSymbols.detachObserver()
         }
+    }
+
+    @Test
+    fun onlyPendingMayKeepAnObserverAfterTheSecondRead() {
+        val version = BuildConfig.VERSION_CODE
+        val paths = listOf("/base.apk")
+        fun read(ready: Boolean, failed: Boolean = false, bytes: ByteArray? = null) =
+            DexSymbols.decodeAccess("host", paths, version, ready, failed, bytes)
+        assertSame(DexSymbols.Access.Pending, read(false))
+        assertSame(
+            DexSymbols.Access.VersionMismatch,
+            DexSymbols.decodeAccess("host", paths, version - 1, false, false, null),
+        )
+        assertTrue(read(false, failed = true) is DexSymbols.Access.Failed)
+        assertTrue(read(true, bytes = byteArrayOf(1)) is DexSymbols.Access.Failed)
+        assertTrue(read(true) is DexSymbols.Access.Failed)
+        val entries = mutableMapOf<String, String?>("host|C:Original" to "Actual")
+        DexRuntimeCache.putList(entries, "host|paths", paths)
+        val bytes = GenerationStore.encode(GenerationStore.Result("ready", entries))
+        val ready = read(true, bytes = bytes) as DexSymbols.Access.Ready
+        assertEquals(mapOf("C:Original" to "Actual"), ready.bindings)
+        assertTrue(DexSymbols.decodeAccess("other", paths, version, true, false, bytes) is DexSymbols.Access.Failed)
     }
 }

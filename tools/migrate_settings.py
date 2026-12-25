@@ -1,9 +1,5 @@
 #!/usr/bin/env python3
-"""Copy appearance settings to the renamed app; both apps must be installed and root authorized.
-
-Verifies both APK signatures, saves a private backup and checks copied preferences.
-Does not enable modules, uninstall applications or restart Android/SystemUI.
-"""
+"""両アプリの署名を確認し、設定をバックアップしてから新しいアプリへ移行する。"""
 
 import argparse
 import json
@@ -31,7 +27,7 @@ def preferences(data):
     for child in root:
         key = child.get("name")
         if key not in values:
-            continue  # Runtime status and timestamps are not user preferences.
+            continue  # 動作状態と確認時刻は移行対象に含めない。
         if key in seen:
             raise ValueError("Duplicate preference")
         seen.add(key)
@@ -92,6 +88,116 @@ class Device:
             raise ValueError("Unrecognized locale response")
         return match.group(1)
 
+    def stage(self, source, target, owner):
+        remote = "/data/local/tmp/dark-apps-migration-" + uuid.uuid4().hex + ".xml"
+        try:
+            subprocess.run(self.adb + ["push", str(source), remote], capture_output=True, check=True)
+            self.root(
+                "set -eu\n"
+                f"cp {remote} {target}\n"
+                f"chown {owner} {target}\n"
+                f"chmod 600 {target}\n"
+                f"restorecon {target}\n"
+            )
+        finally:
+            self.shell("rm", "-f", remote)
+
+    def set_locale(self, locale):
+        self.shell("cmd", "locale", "set-app-locales", NEW_PACKAGE,
+                   "--user", "0", "--locales", locale)
+
+
+def ensure_empty(device, destination_dir):
+    # Android が復元に使用するバックアップも既存の設定として扱う。
+    if device.locales(NEW_PACKAGE):
+        raise RuntimeError("Destination language is already configured")
+    for name in FILES.values():
+        for suffix in ("", ".bak"):
+            path = f"{destination_dir}/{name}{suffix}"
+            if device.root(f"if test -e {path} || test -L {path}; then echo present; fi").strip():
+                raise RuntimeError("Destination is already configured; no settings changed")
+
+
+def backup_settings(backup, original, locale):
+    files = dict(original)
+    files["locales.json"] = (json.dumps({"locales": locale}) + "\n").encode()
+    if backup.exists():
+        # 失敗後の再実行では、同じ内容の完全なバックアップだけを再利用する。
+        if (not backup.is_dir() or backup.is_symlink()
+                or {p.name for p in backup.iterdir()} != set(files)
+                or any((backup / name).is_symlink() or (backup / name).read_bytes() != data
+                       for name, data in files.items())):
+            raise RuntimeError("Backup directory does not match the original settings")
+        return
+    backup.mkdir(parents=True, mode=0o700, exist_ok=False)
+    for name, data in files.items():
+        path = backup / name
+        path.write_bytes(data)
+        path.chmod(0o600)
+
+
+def migrate(device, folder, backup, destination_dir, owner):
+    locale = device.locales(OLD_PACKAGE)
+    if locale and not all(re.fullmatch(r"(en|ja)(-[A-Za-z0-9]{1,8})*", tag)
+                          for tag in locale.split(",")):
+        raise ValueError("Unsupported source language")
+    original = {}
+    converted = {}
+    for source, destination in FILES.items():
+        data = device.root(f"cat /data/user/0/{OLD_PACKAGE}/shared_prefs/{source}")
+        original[source] = data
+        converted[destination] = serialize(preferences(data))
+    ensure_empty(device, destination_dir)
+    backup_settings(backup, original, locale)
+    device.root(
+        "set -eu\n"
+        f"if ! test -d {destination_dir}; then\n"
+        f"  mkdir {destination_dir}\n"
+        f"  chown {owner} {destination_dir}\n"
+        f"  chmod 700 {destination_dir}\n"
+        f"  restorecon {destination_dir}\n"
+        "fi"
+    )
+    staged = {}
+    setting_locale = False
+    committed = False
+    try:
+        for name, data in converted.items():
+            source = folder / name
+            source.write_bytes(data)
+            target = destination_dir + "/" + name
+            stage = target + "." + uuid.uuid4().hex + ".stage"
+            staged[target] = stage
+            device.stage(source, stage, owner)
+            if device.root("cat " + stage) != data:
+                raise RuntimeError("Staged preferences did not match")
+        ensure_empty(device, destination_dir)
+        for target, stage in staged.items():
+            # 同一ディレクトリのハードリンクなら、競合時に既存のファイルを上書きしない。
+            device.root(f"ln {stage} {target}")
+            if device.root("cat " + target) != converted[Path(target).name]:
+                raise RuntimeError("Copied preferences did not match")
+        if locale:
+            if device.locales(NEW_PACKAGE):
+                raise RuntimeError("Destination language changed during migration")
+            setting_locale = True
+            device.set_locale(locale)
+            if device.locales(NEW_PACKAGE) != locale:
+                raise RuntimeError("Locale migration did not match")
+        committed = True
+    finally:
+        try:
+            if not committed and setting_locale and device.locales(NEW_PACKAGE) == locale:
+                device.set_locale("")
+        finally:
+            # 通信失敗で ln の成否が不明でも、今回の一時ファイルと同じ実体だけを戻す。
+            cleanup = ["set -e"]
+            for target, stage in staged.items():
+                if not committed:
+                    cleanup.append(f"if test {stage} -ef {target}; then rm -f {target}; fi")
+                cleanup.append(f"rm -f {stage}")
+            device.root("\n".join(cleanup))
+
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
@@ -108,56 +214,13 @@ def main():
         folder = Path(directory)
         for package in [OLD_PACKAGE, NEW_PACKAGE]:
             device.certificate(package, args.apksigner, folder)
-        locale = device.locales(OLD_PACKAGE)
         for package in [OLD_PACKAGE, NEW_PACKAGE]:
             device.shell("am", "force-stop", "--user", "0", package)
-        original = {}
-        converted = {}
-        for source, destination in FILES.items():
-            data = device.root(f"cat /data/user/0/{OLD_PACKAGE}/shared_prefs/{source}")
-            original[source] = data
-            converted[destination] = serialize(preferences(data))
         destination_dir = f"/data/user/0/{NEW_PACKAGE}/shared_prefs"
         owner = device.root(f"stat -c '%u:%g' /data/user/0/{NEW_PACKAGE}").decode().strip()
         if not re.fullmatch(r"[0-9]+:[0-9]+", owner):
             raise ValueError("Invalid destination owner")
-        # Never overwrite a configured destination, even on a repeated invocation.
-        for name in converted:
-            exists = device.root(f"if test -f {destination_dir}/{name}; then echo present; fi")
-            if exists.strip():
-                raise RuntimeError("Destination is already configured; no settings changed")
-        backup = args.backup_dir.resolve()
-        backup.mkdir(parents=True, mode=0o700, exist_ok=False)
-        for name, data in original.items():
-            (backup / name).write_bytes(data)
-            (backup / name).chmod(0o600)
-        (backup / "locales.json").write_text(json.dumps({"locales": locale}) + "\n")
-        (backup / "locales.json").chmod(0o600)
-        for name, data in converted.items():
-            local = folder / name
-            local.write_bytes(data)
-            remote = "/data/local/tmp/dark-apps-migration-" + uuid.uuid4().hex + ".xml"
-            subprocess.run(device.adb + ["push", str(local), remote], capture_output=True, check=True)
-            try:
-                target = destination_dir + "/" + name
-                device.root(
-                    "set -eu\n"
-                    f"mkdir -p {destination_dir}\n"
-                    f"chown {owner} {destination_dir}\n"
-                    f"chmod 700 {destination_dir}\n"
-                    f"cp {remote} {target}\n"
-                    f"chown {owner} {target}\n"
-                    f"chmod 600 {target}\n"
-                    f"restorecon -RF {destination_dir}\n"
-                )
-                if preferences(device.root("cat " + target)) != preferences(data):
-                    raise RuntimeError("Copied preferences did not match")
-            finally:
-                device.shell("rm", "-f", remote)
-        device.shell("cmd", "locale", "set-app-locales", NEW_PACKAGE,
-                     "--user", "0", "--locales", locale)
-        if device.locales(NEW_PACKAGE) != locale:
-            raise RuntimeError("Locale migration did not match")
+        migrate(device, folder, args.backup_dir.absolute(), destination_dir, owner)
     print("Appearance preferences and language migrated and verified. Old app retained.")
 
 

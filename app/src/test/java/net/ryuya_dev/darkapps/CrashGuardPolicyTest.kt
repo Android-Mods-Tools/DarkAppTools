@@ -2,7 +2,6 @@ package net.ryuya_dev.darkapps
 
 import android.app.ActivityManager
 import android.app.ApplicationExitInfo
-import java.io.ByteArrayInputStream
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -87,7 +86,7 @@ class CrashGuardPolicyTest {
                 consumedTimestamp = 0L,
                 importance = ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND,
                 description = null,
-                traceText = null,
+                pid = 42, expectedPid = 42,
             ),
         )
         // 操作から 120 秒以上経過した後のクラッシュは対象外。
@@ -99,103 +98,21 @@ class CrashGuardPolicyTest {
                 consumedTimestamp = 0L,
                 importance = ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND,
                 description = null,
-                traceText = null,
+                pid = 42, expectedPid = 42,
             ),
         )
     }
 
     @Test
-    fun filtersUnrelatedJavaCrashesAndBackgroundCrashesWhileKeepingModuleAndUiCrashes() {
-        val operation = 10_000L
-        val crashTime = 15_000L
-
-        // 無関係なバックグラウンド同期系 Java クラッシュは誤カウントしない。
-        val unrelatedTrace =
-            """
-            java.lang.IllegalStateException: database locked
-                at com.example.sync.SyncWorker.run(SyncWorker.java:42)
-                at okhttp3.RealCall.execute(RealCall.kt:99)
-            """.trimIndent()
-        assertFalse(
+    fun usesOnlyTheMatchingExitAndItsOwnDescription() {
+        fun counted(importance: Int, description: String?, pid: Int = 42) =
             CrashGuardPolicy.shouldCountCrash(
-                reason = ApplicationExitInfo.REASON_CRASH,
-                exitTimestamp = crashTime,
-                operationTimestamp = operation,
-                consumedTimestamp = 0L,
-                importance = ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND,
-                description = "sync failure",
-                traceText = unrelatedTrace,
-            ),
-        )
-
-        // モジュール関与があるスタックトレースはバックグラウンド重要度でも必ずカウントする。
-        val moduleTrace =
-            """
-            java.lang.NullPointerException
-                at net.ryuya_dev.darkapps.UgreenAppearance.styleCard(UgreenAppearance.kt:75)
-            """.trimIndent()
-        assertTrue(
-            CrashGuardPolicy.shouldCountCrash(
-                reason = ApplicationExitInfo.REASON_CRASH,
-                exitTimestamp = crashTime,
-                operationTimestamp = operation,
-                consumedTimestamp = 0L,
-                importance = ActivityManager.RunningAppProcessInfo.IMPORTANCE_CACHED,
-                description = null,
-                traceText = moduleTrace,
-            ),
-        )
-
-        // フォアグラウンドで UI/描画フレームを含む Java クラッシュは間接起因を考慮しカウントする。
-        val uiTrace =
-            """
-            java.lang.RuntimeException: draw failed
-                at android.view.View.draw(View.java:24000)
-                at android.graphics.drawable.Drawable.draw(Drawable.java:300)
-            """.trimIndent()
-        assertTrue(
-            CrashGuardPolicy.shouldCountCrash(
-                reason = ApplicationExitInfo.REASON_CRASH,
-                exitTimestamp = crashTime,
-                operationTimestamp = operation,
-                consumedTimestamp = 0L,
-                importance = ActivityManager.RunningAppProcessInfo.IMPORTANCE_VISIBLE,
-                description = null,
-                traceText = uiTrace,
-            ),
-        )
-
-        // キャッシュ状態のネイティブクラッシュ（モジュール言及なし）は誤カウントしない。
-        assertFalse(
-            CrashGuardPolicy.shouldCountCrash(
-                reason = ApplicationExitInfo.REASON_CRASH_NATIVE,
-                exitTimestamp = crashTime,
-                operationTimestamp = operation,
-                consumedTimestamp = 0L,
-                importance = ActivityManager.RunningAppProcessInfo.IMPORTANCE_CACHED,
-                description = "SIGSEGV in background",
-                traceText = null,
-            ),
-        )
-
-        // フォアグラウンドのネイティブクラッシュはフェイルセーフでカウントする。
-        assertTrue(
-            CrashGuardPolicy.shouldCountCrash(
-                reason = ApplicationExitInfo.REASON_CRASH_NATIVE,
-                exitTimestamp = crashTime,
-                operationTimestamp = operation,
-                consumedTimestamp = 0L,
-                importance = ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND,
-                description = null,
-                traceText = null,
-            ),
-        )
-    }
-
-    @Test
-    fun readTraceBoundedCapsReadLength() {
-        val payload = "A".repeat(128)
-        val result = CrashGuardPolicy.readTraceBounded(ByteArrayInputStream(payload.toByteArray()), maxBytes = 32)
-        assertEquals(32, result?.length)
+                ApplicationExitInfo.REASON_CRASH, 15_000, 10_000, 0, importance, description, pid, 42,
+            )
+        val background = ActivityManager.RunningAppProcessInfo.IMPORTANCE_CACHED
+        assertFalse(counted(background, "sync failure"))
+        assertTrue(counted(background, "net.ryuya_dev.darkapps.HostAppearance"))
+        assertFalse(counted(background, "HostAppearance", pid = 41))
+        assertTrue(counted(ActivityManager.RunningAppProcessInfo.IMPORTANCE_VISIBLE, null))
     }
 }

@@ -27,7 +27,7 @@ import java.lang.reflect.Modifier
 import java.util.WeakHashMap
 
 /** UgreenConnect のネイティブ画面と React Native 製のデバイスダッシュボードの配色を調整する。 */
-internal class UgreenAppearance {
+internal class UgreenAppearance(private val dark: () -> Boolean) {
     private val tabIcons = ColorMatrixColorFilter(
         floatArrayOf(
             -.76f, 0f, 0f, 0f, 232f,
@@ -43,14 +43,11 @@ internal class UgreenAppearance {
 
     fun installAccountHooks(
         context: Context,
+        versionCode: Long,
         intercept: (Executable, Hooker) -> Unit,
         unavailable: (String) -> Unit,
     ) {
         val loader = context.classLoader
-        val versionCode =
-            runCatching {
-                context.packageManager.getPackageInfo(context.packageName, 0).longVersionCode
-            }.getOrDefault(-1L)
         val reviewedVersion =
             versionCode in DexKitConfig.KNOWN_VERSIONS[SupportedApp.UGREEN.packageName].orEmpty()
         try {
@@ -118,14 +115,14 @@ internal class UgreenAppearance {
     }
 
     private fun applyFeedbackStyle(view: WebView) {
-        if (view.url?.startsWith("https://") != true) return
+        if (!dark() || view.url?.startsWith("https://") != true) return
         feedbackViews[view] = Unit
         view.evaluateJavascript(feedbackStyle, null)
     }
 
     fun removeFeedbackStyles() {
         for (view in feedbackViews.snapshotKeys()) {
-            view.evaluateJavascript("document.getElementById('dark-app-tools-feedback')?.remove()", null)
+            protectHost { view.evaluateJavascript("document.getElementById('dark-app-tools-feedback')?.remove()", null) }
         }
         feedbackViews.clear()
     }

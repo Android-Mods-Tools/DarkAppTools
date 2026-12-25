@@ -9,7 +9,7 @@ import android.net.Uri
 import android.util.Log
 import kotlin.jvm.JvmStatic
 
-/* A narrow URI grant also makes the preferences provider visible to the scoped app. */
+/* 限定した URI の読み取り許可で対象アプリから設定プロバイダを参照できるようにする。 */
 object ConfigurationAccess {
     internal val dexkitUri: Uri = Uri.parse("content://${BuildConfig.APPLICATION_ID}.dexkit/ready")
 
@@ -32,7 +32,7 @@ object ConfigurationAccess {
                 Intent.FLAG_GRANT_READ_URI_PERMISSION,
             )
         } catch (unavailable: NameNotFoundException) {
-            // One supported app may be absent while the others remain available.
+            // 一つのアプリが未導入でもほかの対象には権限を付与する。
             if (app == SupportedApp.SESAME) Log.w("DarkAppTools", "Sesame package not visible", unavailable)
         } catch (unavailable: SecurityException) {
             if (app == SupportedApp.SESAME) Log.w("DarkAppTools", "Sesame URI grant denied", unavailable)

@@ -2,6 +2,8 @@ package net.ryuya_dev.darkapps.compat
 
 import java.io.File
 import java.nio.file.Files
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.Callable
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
@@ -122,7 +124,7 @@ class GenerationStoreTest {
         val unrelated = File(dir, "keep-me.txt").apply { writeText("note") }
 
         val removed = store.pruneExcept("current-v3")
-        assertTrue(removed >= 4)
+        assertEquals(3, removed)
         assertFalse(File(dir, GenerationStore.digest("old-v1") + ".bin").exists())
         assertFalse(File(dir, GenerationStore.digest("old-v2") + ".bin").exists())
         assertFalse(staleTemp.exists())
@@ -171,5 +173,42 @@ class GenerationStoreTest {
     @Test(expected = IllegalArgumentException::class)
     fun oversizedValuesAreRejected() {
         GenerationStore.encode(GenerationStore.Result("ready", mapOf("key" to "x".repeat(4097))))
+    }
+
+    @Test
+    fun resetAndPruningCannotDeleteAnActiveWrite() = temporary { dir ->
+        val pool = Executors.newFixedThreadPool(4)
+        val exploring = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val started = CountDownLatch(3)
+        try {
+            val writer = pool.submit<GenerationStore.Result> {
+                GenerationStore(dir).readOrExplore("current") {
+                    exploring.countDown()
+                    check(release.await(5, TimeUnit.SECONDS))
+                    mapOf("key" to "value")
+                }
+            }
+            assertTrue(exploring.await(5, TimeUnit.SECONDS))
+            val operations = listOf<() -> Any?>(
+                { GenerationStore(dir).readExisting("current") },
+                { GenerationStore(dir).pruneExcept("next") },
+                { GenerationStore(dir).clear() },
+            ).map { operation ->
+                pool.submit<Any?> {
+                    started.countDown()
+                    operation()
+                }
+            }
+            assertTrue(started.await(5, TimeUnit.SECONDS))
+            assertTrue(operations.none { it.isDone })
+            release.countDown()
+            assertEquals("ready", writer.get(5, TimeUnit.SECONDS).state)
+            operations.forEach { it.get(5, TimeUnit.SECONDS) }
+            assertNull(GenerationStore(dir).readExisting("current"))
+        } finally {
+            release.countDown()
+            pool.shutdownNow()
+        }
     }
 }

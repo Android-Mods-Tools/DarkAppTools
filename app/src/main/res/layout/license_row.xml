@@ -2,7 +2,7 @@
     android:layout_width="match_parent" android:layout_height="wrap_content"
     android:orientation="horizontal" android:gravity="center_vertical"
     android:minHeight="64dp" android:paddingHorizontal="16dp" android:paddingVertical="12dp"
-    android:background="?attr/selectableItemBackground" android:focusable="true">
+    android:background="?attr/colorSurfaceContainerLow" android:foreground="?attr/selectableItemBackground">
 
     <LinearLayout android:layout_width="0dp" android:layout_weight="1"
         android:layout_height="wrap_content" android:orientation="vertical">

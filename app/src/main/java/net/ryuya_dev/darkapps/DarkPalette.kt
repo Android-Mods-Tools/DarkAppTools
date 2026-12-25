@@ -4,7 +4,7 @@ import kotlin.jvm.JvmStatic
 import kotlin.math.max
 import kotlin.math.min
 
-/* Role-aware neutral conversion. Colored state indicators and transparent pixels are preserved. */
+/* 役割に応じて無彩色を変換し、有彩色の状態表示や透明画素を保つ。 */
 object DarkPalette {
     const val BACKGROUND: Int = -0xebe6e4
     const val SURFACE: Int = -0xdfd7d4

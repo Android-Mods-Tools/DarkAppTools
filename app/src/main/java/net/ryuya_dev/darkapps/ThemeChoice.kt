@@ -2,7 +2,7 @@ package net.ryuya_dev.darkapps
 
 import kotlin.jvm.JvmStatic
 
-/* Stored values are explicit so new UI choices cannot change existing preferences. */
+/* 選択肢を追加しても既存の設定値が変わらないよう、保存値を明示する。 */
 object ThemeChoice {
     const val SYSTEM: String = "system"
     const val DARK: String = "dark"

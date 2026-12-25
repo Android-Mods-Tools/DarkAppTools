@@ -5,7 +5,7 @@ import android.database.Cursor
 import android.net.Uri
 import android.os.*
 import java.io.File
-import java.util.concurrent.ConcurrentHashMap
+import net.ryuya_dev.darkapps.ConfigurationAccess
 import net.ryuya_dev.darkapps.BackgroundExecutors
 import net.ryuya_dev.darkapps.BuildConfig
 import net.ryuya_dev.darkapps.SupportedApp
@@ -17,15 +17,10 @@ import org.json.JSONObject
  */
 class DexKitProvider : ContentProvider() {
     private val worker = BackgroundExecutors.serial("DexKitFirstStartup")
-    private val results = ConcurrentHashMap<String, Pair<String, GenerationStore.Result>>()
-    private val pending = ConcurrentHashMap.newKeySet<String>()
+    private val states = DexKitConfig.TARGETS.associateWith { DiscoveryState() }
     private val discoveryStarts = java.util.concurrent.atomic.AtomicInteger()
 
-    override fun onCreate(): Boolean {
-        // メインスレッドでの同期ディスク I/O や PackageManager IPC を避けるためバックグラウンドで初期化する。
-        worker.execute { refresh() }
-        return true
-    }
+    override fun onCreate(): Boolean = true
 
     private fun catalog(): JSONObject =
         DexKitProvider::class
@@ -38,10 +33,10 @@ class DexKitProvider : ContentProvider() {
     private fun identity(pkg: String): Pair<String, List<File>>? =
         try {
             val c = context!!
-            val info = c.packageManager.getApplicationInfo(pkg, 0)
             val version = c.packageManager.getPackageInfo(pkg, 0)
+            val info = checkNotNull(version.applicationInfo)
             val paths = (listOf(info.sourceDir) + info.splitSourceDirs.orEmpty()).map(::File)
-            val moduleVersion = c.packageManager.getPackageInfo(c.packageName, 0).longVersionCode
+            val moduleVersion = BuildConfig.VERSION_CODE.toLong()
             val apkEntries = paths.map { "${it.path}:${it.length()}:${it.lastModified()}" }
             val key =
                 buildIdentityKey(
@@ -60,95 +55,104 @@ class DexKitProvider : ContentProvider() {
             null
         }
 
-    private fun refresh() {
-        for (pkg in DexKitConfig.TARGETS) {
+    private fun refresh(targets: Set<String>): Map<String, Pair<String, List<File>>> {
+        val identities = mutableMapOf<String, Pair<String, List<File>>>()
+        for (pkg in targets) {
             if (pkg !in DexKitConfig.profilePackagesForSdk(Build.VERSION.SDK_INT)) continue
-            val (generation, files) = identity(pkg) ?: continue
-            if (results[pkg]?.first == generation || generation in pending) continue
-            val store = GenerationStore(File(context!!.filesDir, "dexkit-bindings/$pkg"))
-            val cached = store.readExisting(generation)
-            if (cached != null) {
-                results[pkg] = generation to cached
-                store.pruneExcept(generation)
-                continue
-            }
-            if (!pending.add(generation)) continue
+            val current = identity(pkg) ?: continue
+            identities[pkg] = current
+            val (key, files) = current
+            val state = states.getValue(pkg)
+            val token = synchronized(states) { state.begin(key) } ?: continue
             worker.execute {
-                try {
-                    val result =
-                        store.readOrExplore(generation) {
-                            discoveryStarts.incrementAndGet()
-                            when (SupportedApp.find(pkg)) {
-                                SupportedApp.POVO -> return@readOrExplore PovoBindings.explore(files)
-                                SupportedApp.UGREEN -> return@readOrExplore UgreenBindings.explore(files)
-                                SupportedApp.SESAME -> Unit
-                                null -> error("Missing supported host")
-                            }
-                            SesameBindings.exploreWeb(files)?.let { return@readOrExplore it }
-                            val profiles = catalog().getJSONArray("profiles")
-                            val matchingProfiles = mutableListOf<JSONObject>()
-                            var bestFallbackSdk = -1
-                            val fallbackProfiles = mutableListOf<JSONObject>()
-                            for (i in 0 until profiles.length()) {
-                                val profile = profiles.getJSONObject(i)
-                                if (profile.getString("package") != pkg) continue
-                                val profileSdk = profile.getInt("sdk")
-                                if (profileSdk == Build.VERSION.SDK_INT) {
-                                    matchingProfiles.add(profile)
-                                } else if (profileSdk <= Build.VERSION.SDK_INT) {
-                                    if (profileSdk > bestFallbackSdk) {
-                                        bestFallbackSdk = profileSdk
-                                        fallbackProfiles.clear()
-                                        fallbackProfiles.add(profile)
-                                    } else if (profileSdk == bestFallbackSdk) {
-                                        fallbackProfiles.add(profile)
-                                    }
-                                }
-                            }
-                            val selectedProfiles =
-                                if (matchingProfiles.isNotEmpty()) matchingProfiles else fallbackProfiles
-                            val output = linkedMapOf<String, String?>()
-                            var matchedProfile = false
-                            for (profile in selectedProfiles) {
-                                // 既知プロファイルを基に全 APK (base + splits) を探索する。未対応 SDK の場合は最新の既知プロファイルへフォールバックする。
-                                val resolved = DexKitEngine.explore(files, profile)
-                                for ((key, value) in resolved) {
-                                    if (!output.containsKey(key)) output[key] = value
-                                    else if (output[key] != value) output[key] = null
-                                }
-                                matchedProfile = true
-                            }
-                            check(matchedProfile) { "No reviewed Android profile" }
-                            output
+                if (!synchronized(states) { state.isCurrent(token) }) return@execute
+                val result = discoverSafely {
+                    val store = store(pkg)
+                    val value = store.readOrExplore(key) {
+                        discoveryStarts.incrementAndGet()
+                        when (SupportedApp.find(pkg)) {
+                            SupportedApp.POVO -> PovoBindings.explore(files)
+                            SupportedApp.UGREEN -> UgreenBindings.explore(files)
+                            SupportedApp.SESAME -> exploreSesame(pkg, files)
+                            null -> error("Missing supported host")
                         }
-                    store.pruneExcept(generation)
-                    results[pkg] = generation to result
-                    context!!
-                        .contentResolver
-                        .notifyChange(
-                            Uri.parse("content://${context!!.packageName}.dexkit/ready"),
-                            null,
-                        )
-                } finally {
-                    pending.remove(generation)
+                    }
+                    store.pruneExcept(key)
+                    value
                 }
+                if (synchronized(states) { state.publish(token, result) }) notifyReady()
+            }
+        }
+        return identities
+    }
+
+    private fun store(pkg: String) = GenerationStore(File(context!!.filesDir, "dexkit-bindings/$pkg"))
+
+    private fun notifyReady() {
+        try {
+            context!!.contentResolver.notifyChange(ConfigurationAccess.dexkitUri, null, 0)
+        } catch (_: RuntimeException) {
+            // 通知できない場合も確定した結果は次の問い合わせで取得できる。
+        }
+    }
+
+    private fun reset(targets: Set<String>) {
+        val requests = synchronized(states) {
+            targets.associateWith { states.getValue(it).reset() }
+        }
+        worker.execute {
+            for ((pkg, token) in requests) {
+                val result = discoverSafely {
+                    store(pkg).clear()
+                    GenerationStore.Result("ready")
+                }
+                val success = result.state == "ready"
+                if (!synchronized(states) { states.getValue(pkg).cleared(token, success) }) continue
+                if (success) refresh(setOf(pkg))
+                notifyReady()
             }
         }
     }
+
+    private fun exploreSesame(pkg: String, files: List<File>): Map<String, String?> =
+        DexKitNative.withBridge(files) { bridge ->
+            SesameBindings.exploreWeb(bridge)?.let { return@withBridge it }
+            val profiles = catalog().getJSONArray("profiles")
+            val candidates = (0 until profiles.length()).map(profiles::getJSONObject)
+                .filter { it.getString("package") == pkg && it.getInt("sdk") <= Build.VERSION.SDK_INT }
+            val sdk = candidates.maxOf { it.getInt("sdk") }
+            val output = linkedMapOf<String, String?>()
+            for (profile in candidates.filter { it.getInt("sdk") == sdk }) {
+                for ((key, value) in DexKitEngine.explore(bridge, files, profile)) {
+                    if (!output.containsKey(key)) output[key] = value
+                    else if (output[key] != value) output[key] = null
+                }
+            }
+            output
+        }
 
     override fun call(method: String, arg: String?, extras: Bundle?): Bundle {
         val uid = Binder.getCallingUid()
         val own = uid == context!!.applicationInfo.uid
         if (method == "status") {
             require(own || uid == 2000 || uid == 0) { "Status caller unavailable" }
-            refresh()
-            return Bundle().apply {
-                putString("state", if (pending.isEmpty()) "idle" else "preparing")
-                putInt("completed", results.size)
-                putInt("discoveryStarts", discoveryStarts.get())
-                for ((pkg, value) in results) {
-                    putString(pkg, value.second.state)
-                    putInt("$pkg.unresolved", value.second.bindings.values.count { it == null })
+            val targets = refresh(DexKitConfig.TARGETS)
+            return synchronized(states) {
+                val results = targets.mapNotNull { (pkg, value) ->
+                    states.getValue(pkg).current(value.first)?.let { pkg to it }
+                }
+                Bundle().apply {
+                    putString("state", when {
+                        states.values.any { it.resetting } -> "resetting"
+                        states.values.any { it.pending } -> "preparing"
+                        else -> "idle"
+                    })
+                    putInt("completed", results.size)
+                    putInt("discoveryStarts", discoveryStarts.get())
+                    for ((pkg, value) in results) {
+                        putString(pkg, value.state)
+                        putInt("$pkg.unresolved", value.bindings.values.count { it == null })
+                    }
                 }
             }
         }
@@ -157,14 +161,11 @@ class DexKitProvider : ContentProvider() {
             require(own) { "Reset caller unavailable" }
             val targets =
                 if (arg != null && arg in DexKitConfig.TARGETS) setOf(arg) else DexKitConfig.TARGETS
-            worker.execute {
-                for (pkg in targets) {
-                    results.remove(pkg)
-                    GenerationStore(File(context!!.filesDir, "dexkit-bindings/$pkg")).clear()
-                }
-                refresh()
+            reset(targets)
+            return Bundle().apply {
+                putBoolean("reset", true)
+                putString("state", "accepted")
             }
-            return Bundle().apply { putBoolean("reset", true) }
         }
         require(
             method in setOf("bindings", "feature_begin", "feature_finish") &&
@@ -176,45 +177,46 @@ class DexKitProvider : ContentProvider() {
         require(own || context!!.packageManager.getPackagesForUid(uid).orEmpty().contains(arg)) {
             "Host UID mismatch"
         }
-        if (method.startsWith("feature_")) return feature(method, checkNotNull(extras))
-        refresh()
-        val merged = linkedMapOf<String, String?>()
         val targets = if (own) DexKitConfig.TARGETS else setOf(checkNotNull(arg))
-        var ready = true
-        for (pkg in targets) {
-            if (pkg !in DexKitConfig.profilePackagesForSdk(Build.VERSION.SDK_INT)) continue
-            val expected = identity(pkg) ?: continue
-            val result = results[pkg]
-            if (result == null || result.first != expected.first) {
-                ready = false
-                continue
+        if (method.startsWith("feature_")) return feature(method, checkNotNull(extras), targets)
+        val identities = refresh(targets)
+        return synchronized(states) {
+            val merged = linkedMapOf<String, String?>()
+            var failed = !own && identities.isEmpty()
+            var pending = false
+            for ((pkg, expected) in identities) {
+                val value = states.getValue(pkg).current(expected.first)
+                when {
+                    value == null -> pending = true
+                    value.state != "ready" -> failed = true
+                    else -> {
+                        DexRuntimeCache.putList(merged, "$pkg|paths", expected.second.map { it.path })
+                        for ((key, binding) in value.bindings) merged["$pkg|$key"] = binding
+                    }
+                }
             }
-            val data =
-                if (result.second.state == "ready") result.second.bindings
-                else DexKitConfig.CLASSES_BY_TARGET[pkg].orEmpty().associate { "C:$it" to null }
-            DexRuntimeCache.putList(merged, "$pkg|paths", expected.second.map { it.path })
-            for ((key, value) in data) merged["$pkg|$key"] = value
-        }
-        return Bundle().apply {
-            putInt("moduleVersion", BuildConfig.VERSION_CODE)
-            putBoolean("ready", ready)
-            if (ready) {
-                val bytes = GenerationStore.encode(GenerationStore.Result("ready", merged))
-                check(bytes.size <= 512 * 1024) { "Binding bundle too large" }
-                putByteArray("snapshot", bytes)
+            Bundle().apply {
+                putInt("moduleVersion", BuildConfig.VERSION_CODE)
+                putBoolean("failed", failed)
+                putBoolean("ready", !failed && !pending)
+                if (!failed && !pending) {
+                    val bytes = GenerationStore.encode(GenerationStore.Result("ready", merged))
+                    check(bytes.size <= 512 * 1024) { "Binding bundle too large" }
+                    putByteArray("snapshot", bytes)
+                }
             }
         }
     }
 
     /** 固定された機能ファミリーおよびインストール済み対象 APK パスのみキャッシュエントリを所有できる。 */
-    private fun feature(method: String, request: Bundle): Bundle {
+    private fun feature(method: String, request: Bundle, targets: Set<String>): Bundle {
         val rule = checkNotNull(request.getString("rule"))
         require(rule.length <= 4096 && DexKitConfig.FEATURE_PREFIXES.any { rule.startsWith(it) }) {
             "Unrecognized feature rule"
         }
         val apk = checkNotNull(request.getString("apk"))
         val sources =
-            DexKitConfig.TARGETS.mapNotNull { pkg ->
+            targets.mapNotNull { pkg ->
                 identity(pkg)?.let { Triple(pkg, it.first, it.second) }
             }
         val source =

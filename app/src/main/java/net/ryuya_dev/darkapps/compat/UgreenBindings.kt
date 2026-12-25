@@ -129,11 +129,19 @@ internal object UgreenBindings {
         return hasLongConstructor && instanceLongFields == 1
     }
 
+    /** 塗りつぶし、グラデーション始点、終点の順で読み書きが一致した組だけを採用する。 */
+    internal fun cardColors(reads: List<String>, writes: List<String>): Map<String, String> {
+        if (reads.size != 3 || reads.distinct().size != 3 || reads != writes) return emptyMap()
+        return mapOf(CARD_FILL_FIELD to reads[0], CARD_START_FIELD to reads[1], CARD_END_FIELD to reads[2])
+    }
+
     /** UCardDrawable の継承契約と一意に特定できるシェーダー更新フラグを検証・記録する。 */
     private fun bindCardDrawable(
         bridge: DexKitBridge,
         bindings: MutableMap<String, String?>,
     ) {
+        for (key in listOf(CARD_FILL_FIELD, CARD_START_FIELD, CARD_END_FIELD, CARD_SHADER_DIRTY_FIELD))
+            bindings[key] = null
         val card = bridge.getClassData(CARD_DRAWABLE) ?: return
         if (card.superClass?.name != DRAWABLE) return
         bindings["C:$CARD_DRAWABLE"] = card.name
@@ -171,6 +179,38 @@ internal object UgreenBindings {
                     }
             if (dirtyField != null) {
                 bindings[CARD_SHADER_DIRTY_FIELD] = dirtyField.name
+                val inflate = card.methods.singleOrNull {
+                    it.name == "inflate" && !Modifier.isStatic(it.modifiers) && it.returnTypeName == "void" &&
+                        it.paramTypeNames == listOf(
+                            "android.content.res.Resources", "org.xmlpull.v1.XmlPullParser",
+                            "android.util.AttributeSet", "android.content.res.Resources\$Theme",
+                        )
+                } ?: return
+                // 宣言順や難読化名に依存せず、色の取得と描画の双方で照合する。透明度用の整数は除外する。
+                if (inflate.invokes.none {
+                        it.declaredClassName == "android.content.res.TypedArray" && it.name == "getColor" &&
+                            it.paramTypeNames == listOf("int", "int") && it.returnTypeName == "int"
+                    }) return
+                val calls = drawMethod.invokes
+                val paint = calls.indexOfFirst {
+                    it.declaredClassName == "android.graphics.Paint" && it.name == "setColor" &&
+                        it.paramTypeNames == listOf("int")
+                }
+                val gradient = calls.indexOfFirst {
+                    it.declaredClassName == "android.graphics.LinearGradient" && it.name == "<init>" &&
+                        it.paramTypeNames == listOf("float", "float", "float", "float", "int", "int",
+                            "android.graphics.Shader\$TileMode")
+                }
+                if (paint < 0 || gradient <= paint) return
+                val alpha = card.methods.filter { it.name == "getAlpha" || it.name == "setAlpha" }
+                    .flatMap { it.usingFields }.map { it.field.descriptor }.toSet()
+                fun colors(method: org.luckypray.dexkit.result.MethodData, usage: FieldUsingType) =
+                    method.usingFields.filter { it.usingType == usage }.map { it.field }.filter {
+                        it.declaredClassName == card.name && it.typeName == "int" &&
+                            Modifier.isPublic(it.modifiers) && !Modifier.isStatic(it.modifiers) &&
+                            !Modifier.isFinal(it.modifiers) && it.descriptor !in alpha
+                    }.map { it.name }
+                bindings.putAll(cardColors(colors(drawMethod, FieldUsingType.Read), colors(inflate, FieldUsingType.Write)))
             }
         }
     }

@@ -6,7 +6,7 @@ JDK 27とAndroid SDK 37.2で、全ソースをコミットした後に実行し�
 python3 tools/package_release.py --source-ref HEAD
 ```
 
-`tools/package_release.py`はrelease variant、単体試験、lint、ライセンス照合を実行し、非debuggable・対象パッケージとSDK・検証Activity非混入・API 102 metadata・スコープ・16 KiB alignment・署名を検証します。`dist/`に署名済みAPK、対応コミットのソースZIP、SHA256SUMS、署名検証結果を生成します。
+`tools/package_release.py`はrelease variant、単体試験、lint、ライセンス照合を実行し、非debuggable・対象パッケージとSDK・検証Activity非混入・API 102 metadata・スコープ・16 KiB alignment・署名を検証します。V1署名を無効にし、署名後にV1の署名ファイルとマニフェストが残っていないことを確認します。`dist/`に署名済みAPK、対応コミットのソースZIP、SHA256SUMS、署名検証結果を生成します。
 
 鍵はGit対象外の`.signing/release.keystore`、aliasは`sesameui-release`、パスワードは`.signing/password`です。ディレクトリ0700、ファイル0600とします。秘密値をログ・Git・配布物に含めません。
 
