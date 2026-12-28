@@ -1,10 +1,10 @@
 # Dark App Tools
 
-[日本語](README.md) · English
+[日本語](README.md) · English · [한국어](docs/README.ko.md) · [简体中文](docs/README.zh-CN.md) · [繁體中文](docs/README.zh-TW.md) · [Русский](docs/README.ru.md) · [Português (Brasil)](docs/README.pt-BR.md) · [Bahasa Indonesia](docs/README.id.md) · [Türkçe](docs/README.tr.md) · [Español](docs/README.es.md)
 
 Dark App Tools is an unofficial Xposed module that adds dark mode to Sesame, povo, and UgreenConnect. For each app, you can turn appearance changes on or off and choose **Follow device theme**, **Always dark**, or **Original light appearance**.
 
-**v0.4.59 requires** Android 15 (API 35) or later, a 64-bit ARM (`arm64-v8a`) device, and a framework that supports Xposed API 102, such as Vector or NPatch. No other Android Mods Tools app is required.
+**Requirements:** Android 15 (API 35) or later, a 64-bit ARM (`arm64-v8a`) device, and a framework that supports Xposed API 102, such as Vector or NPatch. No other Android Mods Tools app is required.
 
 ## Installation and updates
 
@@ -46,13 +46,21 @@ Testing on a physical Android 17 device covered the Sesame and povo 1.71.0-JP ho
 
 ## Settings and licenses
 
-The Dark App Tools settings screen supports Japanese and English and uses a standard blue Material 3 (DayNight) theme with light and dark modes. The **Set up / About** tab contains the following options and information.
+The Dark App Tools settings screen supports all 10 languages and uses a standard blue Material 3 (DayNight) theme with light and dark modes. The **Set up / About** tab contains the following options and information.
 
 - **Material You** (on by default on supported devices) uses wallpaper colors via Dynamic Color for the settings screen and the color previews in each app’s tab. The standard blue theme applies when the switch is off or the device does not support Dynamic Color. The previews are samples.
 - **Open-source licenses** opens a full-screen catalog with separate sections for the app and open-source libraries. Use the search bar to filter by name, ID, license type, or version. In the detail view, switch between **License text** and **Attributions** when notices are available. Tap **Copy** to copy the displayed text.
 - **Start automatically after device boot** (on by default) prepares settings after the first unlock. A saved off setting is preserved. When off, settings are still available on demand as each target app opens. Automatic startup restores only configured features and leaves switches, permissions, and lock-state restrictions unchanged.
 
 Initialization that uses settings or cached discovery results waits for the first unlock after boot. Locking the screen again does not repeat initialization. The module listens for the system unlock event without adding a persistent service or polling. Existing screen-off power-saving and security behavior is preserved.
+
+## Supported languages
+
+The app supports 10 languages:
+
+- English / 日本語 / 한국어 / 简体中文 / 繁體中文 / Русский / Português (Brasil) / Bahasa Indonesia / Türkçe / Español
+
+You can switch the display language from either the in-app language picker (system default plus all 10 languages) or Android 13+ per-app language settings (`locales_config.xml`).
 
 ## Compatibility after updates and crash protection
 
@@ -88,8 +96,8 @@ The settings app has no network permission, usage reporting, or ads. Settings, c
 
 Each release on GitHub includes the signed release APK, a source ZIP for the corresponding commit, SHA256SUMS, and signature verification results. Dark App Tools is distributed under the [MIT License](LICENSE).
 
-- **v0.4.59** is built with `minSdk 35`, `targetSdk 37`, `compileSdk 37.2`, and Android SDK Build Tools `37.0.0`.
-- **To reduce APK size**, the build includes native libraries only for `arm64-v8a` and translations only for English and Japanese (`en`, `ja`). R8 shrinks the code, and the build removes unused resources and unnecessary metadata.
+- Build configuration: `minSdk 35`, `targetSdk 37`, `compileSdk 37.2`, and Android SDK Build Tools `37.0.0`.
+- **To reduce APK size**, the build includes native libraries only for `arm64-v8a` and translations only for the 10 supported languages. R8 shrinks the code, and the build removes unused resources and unnecessary metadata.
 - **JNI libraries** are stored uncompressed for direct loading from the APK. DexKit first tries the standard loader (`System.loadLibrary`), then the module’s `nativeLibraryDir`, and finally `lib/<abi>/libdexkit.so` inside the APK.
 
 [Architecture and validation (Japanese)](docs/development.md) · [Build environment](docs/build-environment.md) · [Release procedures (Japanese)](docs/releasing.md)

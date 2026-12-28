@@ -1,10 +1,10 @@
 # Dark App Tools
 
-日本語 · [English](README.en.md)
+日本語 · [English](README.en.md) · [한국어](docs/README.ko.md) · [简体中文](docs/README.zh-CN.md) · [繁體中文](docs/README.zh-TW.md) · [Русский](docs/README.ru.md) · [Português (Brasil)](docs/README.pt-BR.md) · [Bahasa Indonesia](docs/README.id.md) · [Türkçe](docs/README.tr.md) · [Español](docs/README.es.md)
 
 Dark App Tools は、セサミ・povo・UgreenConnect にダークモードを追加する非公式の Xposed モジュールです。アプリごとに表示変更を ON／OFF にし、「端末の設定に合わせる」「常にダーク」「元のライト表示」からテーマを選べます。
 
-**v0.4.59 の動作要件**は Android 15（API 35）以降、64 ビット ARM（`arm64-v8a`）端末、Vector または NPatch などの Xposed API 102 対応フレームワークです。他のAndroid Mods Toolsアプリを入れる必要はありません。
+**動作要件**は Android 15（API 35）以降、64 ビット ARM（`arm64-v8a`）端末、Vector または NPatch などの Xposed API 102 対応フレームワークです。他の Android Mods Tools アプリを入れる必要はありません。
 
 ## 導入・更新
 
@@ -46,13 +46,21 @@ Android 17 実機では、セサミと povo 1.71.0-JP のホーム、povo のト
 
 ## 設定画面とライセンス
 
-Dark App Tools の設定画面は日本語・英語に対応し、Material 3（DayNight）の標準ブルーテーマを基にライト／ダーク表示を切り替えます。「導入・情報」タブから次の設定や情報を開けます。
+Dark App Tools の設定画面は全 10 言語に対応し、Material 3（DayNight）の標準ブルーテーマを基にライト／ダーク表示を切り替えます。「導入・情報」タブから次の設定や情報を開けます。
 
 - **Material You**（対応端末では初期値 ON）を有効にすると、壁紙の色に合わせた配色（Dynamic Color）が設定画面と各タブの配色プレビューに反映されます。OFF のときや非対応端末では標準ブルーテーマを使います。プレビューは配色の見本です。
 - **オープンソースライセンス**を開くと、アプリ本体とオープンソースライブラリを分類したフルスクリーン画面が表示されます。検索バーで名前・ID・ライセンス種別・バージョンを指定して、項目を絞り込めます。詳細画面では、帰属情報がある場合に「ライセンス本文」と「帰属・通知」を切り替えられます。「コピー」で表示中の本文をコピーできます。
 - **端末起動時に自動起動**（初期値 ON）は、初回ロック解除後に設定を準備します。保存済みの OFF は維持され、OFF でも対象アプリを開いたときに設定を取得できます。自動起動で復帰するのは設定済みの機能だけで、各スイッチや権限、ロック中の制限は変更しません。
 
 設定や保存済みの解析結果を使う処理は、端末起動後の初回ロック解除を待って初期化します。通常の再ロックでは初期化を繰り返しません。解除はシステムからの通知で検知し、常駐サービスや定期監視は追加しません。消灯時の省電力・セキュリティ動作も維持します。
+
+## 対応言語
+
+次の 10 言語に対応しています。
+
+- English / 日本語 / 한국어 / 简体中文 / 繁體中文 / Русский / Português (Brasil) / Bahasa Indonesia / Türkçe / Español
+
+アプリ内の言語ピッカー（システム既定＋全 10 言語）と、Android 13 以降の OS「アプリの言語」設定（`locales_config.xml`）の両方から表示言語を切り替えられます。
 
 ## 更新後の互換性とクラッシュ保護
 
@@ -88,8 +96,8 @@ Dark App Tools の設定画面は日本語・英語に対応し、Material 3（D
 
 GitHub Releases の配布物は、署名済み release APK、対応コミットのソース ZIP、SHA256SUMS、署名検証結果です。本体は [MIT License](LICENSE) で配布しています。
 
-- **v0.4.59** は `minSdk 35`、`targetSdk 37`、`compileSdk 37.2`、Android SDK Build Tools `37.0.0` でビルドします。
-- **APK の軽量化**のため、ネイティブライブラリは `arm64-v8a`、翻訳リソースは英語・日本語（`en`、`ja`）に限定します。R8 でコードを縮小し、未使用リソースと不要なメタデータを除外します。
+- ビルド設定は `minSdk 35`、`targetSdk 37`、`compileSdk 37.2`、Android SDK Build Tools `37.0.0` です。
+- **APK の軽量化**のため、ネイティブライブラリは `arm64-v8a`、翻訳リソースは対応する 10 言語に限定します。R8 でコードを縮小し、未使用リソースと不要なメタデータを除外します。
 - **JNI ライブラリ**は APK から直接読み込めるよう非圧縮で格納します。DexKit は標準の読み込み（`System.loadLibrary`）、モジュールの `nativeLibraryDir`、APK 内の `lib/<abi>/libdexkit.so` の順に読み込みを試みます。
 
 [開発者向けの構成と試験記録](docs/development.md) · [ビルド環境](docs/build-environment.md) · [配布手順](docs/releasing.md)
