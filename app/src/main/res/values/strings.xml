@@ -46,6 +46,7 @@
     <string name="guard_reset">Clear protection</string>
     <string name="github">Source on GitHub</string>
     <string name="language">Language</string>
+    <string name="system_language">System language</string>
     <string name="sesame_title">Sesame</string>
     <string name="ugreen_title">UgreenConnect</string>
     <string name="ugreen_preview_name">Devices</string>
