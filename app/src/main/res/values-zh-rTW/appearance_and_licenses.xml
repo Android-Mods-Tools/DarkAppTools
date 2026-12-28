@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="material_you_summary">依桌布顏色調整應用程式主題色（關閉時使用預設藍色主題）</string>
+    <string name="material_you_unavailable">此裝置不支援，改用預設藍色主題</string>
+    <string name="catalog_summary">本應用程式及其開放原始碼元件（%1$d）</string>
+    <string name="license_app_section">本應用程式</string>
+    <string name="license_libraries_section">開放原始碼函式庫</string>
+    <string name="license_copy_action">複製</string>
+    <string name="license_copied">已複製</string>
+</resources>

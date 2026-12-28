@@ -69,18 +69,25 @@ class MainActivity : AppCompatActivity() {
             .add(R.string.language)
             .setOnMenuItemClickListener(
                 OnMenuItemClickListener { item: MenuItem? ->
-                    val tags = arrayOf("", "ja", "en", "zh-CN", "ko")
+                    val localeManager = getSystemService(LocaleManager::class.java)
+                    val currentLocales = localeManager?.applicationLocales
+                    val currentTag =
+                        if (currentLocales != null && !currentLocales.isEmpty) {
+                            currentLocales[0]?.toLanguageTag()
+                        } else {
+                            null
+                        }
+                    val checked = AppLanguageOptions.selectedIndex(currentTag)
                     MaterialAlertDialogBuilder(this)
                         .setTitle(R.string.language)
-                        .setItems(
-                            arrayOf<String>(getString(R.string.system_language), "日本語", "English", "简体中文", "한국어"),
-                            android.content.DialogInterface.OnClickListener {
-                                d: DialogInterface?,
-                                which: Int ->
-                                getSystemService<LocaleManager?>(LocaleManager::class.java)
-                                    ?.setApplicationLocales(
-                                        LocaleList.forLanguageTags(tags.getOrElse(which) { "" }),
-                                    )
+                        .setSingleChoiceItems(
+                            AppLanguageOptions.labels(getString(R.string.system_language)),
+                            checked,
+                            DialogInterface.OnClickListener { dialog: DialogInterface?, which: Int ->
+                                localeManager?.setApplicationLocales(
+                                    LocaleList.forLanguageTags(AppLanguageOptions.tagAt(which)),
+                                )
+                                dialog?.dismiss()
                             },
                         )
                         .show()
