@@ -6,17 +6,19 @@ import org.junit.Test
 class AppearancePolicyTest {
     @Test
     fun preservesDeviceStateColors() {
-        for (color in intArrayOf(-0xd7514f, -0x33b5bc, -0xbc5fb9, -0xcc9901)) {
+        for (color in intArrayOf(-0x1a00, 0xff49c98d.toInt(), -0xbc5fb9, -0xcc9901)) {
             assertEquals(color, DarkPalette.foreground(color))
             assertEquals(color, DarkPalette.background(color))
         }
     }
 
     @Test
-    fun artworkKeepsStateColorsAndHasDarkSurround() {
-        assertEquals(DarkPalette.SURFACE, DarkPalette.artwork(-0x1))
-        assertEquals(-0x33b5bc, DarkPalette.artwork(-0x33b5bc))
-        assertEquals(-0xd7514f, DarkPalette.artwork(-0xd7514f))
+    fun povoArtworkKeepsAccentsAndTransparency() {
+        assertEquals(DarkPalette.CARD, DarkPalette.artwork(-1))
+        assertEquals(DarkPalette.CARD, DarkPalette.artwork(0xfff5f5f5.toInt()))
+        assertEquals(DarkPalette.ICON, DarkPalette.artwork(0xfff4f4f4.toInt()))
+        assertEquals(0x66ffffff, DarkPalette.artwork(0x66333333))
+        assertEquals(-0x1a00, DarkPalette.artwork(-0x1a00))
         assertEquals(0, DarkPalette.artwork(0))
     }
 

@@ -21,8 +21,6 @@
 -keepnames class net.ryuya_dev.darkapps.HostAppearance
 -keepnames class net.ryuya_dev.darkapps.UgreenAppearance
 -keepnames class net.ryuya_dev.darkapps.PovoAppearance
--keepnames class net.ryuya_dev.darkapps.SesameAppearance
--keepnames class net.ryuya_dev.darkapps.SesameWebAppearance
 -keepnames class net.ryuya_dev.darkapps.NativeAppearance
 -keepnames class net.ryuya_dev.darkapps.compat.DexSymbols
 

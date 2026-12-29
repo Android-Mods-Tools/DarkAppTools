@@ -30,7 +30,6 @@ class NativeAppearance(
     private val visited: MutableSet<Drawable?>? =
         Collections.newSetFromMap<Drawable?>(IdentityHashMap<Drawable?, Boolean?>())
     private val povo: PovoAppearance?
-    private val sesame: SesameAppearance?
     private val ugreen = app == SupportedApp.UGREEN
     private var applying: Boolean = false
     private val icons: NeutralIcons
@@ -38,7 +37,6 @@ class NativeAppearance(
     init {
         this.icons = icons
         povo = if (app == SupportedApp.POVO) PovoAppearance() else null
-        sesame = if (app == SupportedApp.SESAME) SesameAppearance() else null
     }
 
     @Throws(ReflectiveOperationException::class)
@@ -63,7 +61,6 @@ class NativeAppearance(
         if (view == null) return
         // ビットマップ、QR コード、カメラのプレビュー、Chromium の描画内容は変換しない。
         if (povo != null) povo.surface(view)
-        if (sesame != null) sesame.surface(view)
         background(view.getBackground())
         if (view.getBackgroundTintList() != null) {
             val old = view.getBackgroundTintList()

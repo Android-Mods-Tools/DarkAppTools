@@ -58,10 +58,7 @@ object DarkPalette {
     @JvmStatic
     fun artwork(color: Int): Int {
         if ((color ushr 24) == 0 || !DarkPalette.neutral(color)) return color
-        val level: Int = color and 255
-        if (level >= 245) return DarkPalette.alpha(color, DarkPalette.SURFACE)
-        if (level >= 180) return DarkPalette.alpha(color, -0xa99c96)
-        return DarkPalette.alpha(color, DarkPalette.TEXT)
+        return alpha(color, if ((color and 255) >= 245) CARD else ICON)
     }
 
     @JvmStatic

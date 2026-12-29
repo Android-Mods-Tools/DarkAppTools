@@ -1,18 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="legal_title">开源许可</string>
-    <string name="legal_catalog_hint">选择组件查看详情</string>
     <string name="legal_search">搜索库</string>
     <string name="legal_back">返回</string>
     <string name="legal_license_text">许可协议正文</string>
     <string name="legal_notices">归属与声明</string>
     <string name="legal_no_results">没有匹配的库</string>
     <string name="legal_load_error">无法打开此许可文件。</string>
-    <string name="legal_reference_only">仅限 API 参考 · 未打包进 APK</string>
-    <string name="legal_distribution_notices">第三方声明</string>
     <string name="app_name">Dark App Tools</string>
     <string name="module_description">为受支持的应用提供深色外观。支持 Vector 或 NPatch（API 102）。</string>
-    <string name="display_tab">外观</string>
     <string name="about_tab">配置 / 关于</string>
     <string name="enabled">更改 %1$s 的外观</string>
     <string name="enabled_note">调整该应用的背景、文字以及单色界面图标。</string>
@@ -22,8 +18,6 @@
     <string name="mode_light">原始浅色外观</string>
     <string name="restart_note">更改设置或系统主题后，请在应用信息中强行停止目标应用再重新打开。无需重启设备。</string>
     <string name="preview_title">配色预览</string>
-    <string name="preview_name">设备名称</string>
-    <string name="preview_detail">连接状态</string>
     <string name="preview_note">外观示例。照片和设备状态指示颜色将保留原始色彩。</string>
     <string name="status_title">模块状态</string>
     <string name="status_waiting">请启用模块并打开目标应用。</string>
@@ -39,15 +33,14 @@
     <string name="setup_title">使用指南</string>
     <string name="setup_body">在 Vector 或 NPatch 中为要修改的应用启用 Dark App Tools。安装目标应用后打开本设置页面，再关闭并重新打开各目标应用即可生效。NPatch 可无需 root 运行。</string>
     <string name="compatibility">兼容性</string>
-    <string name="compatibility_body">需要 Android 15 或更高版本，以及支持 API 102 的框架（如 Vector 或 NPatch）。已验证 povo 1.71.0-JP 与 1.72.0-JP 的渲染契约。渲染不兼容的宿主版本将保留原始外观。网页内容配色还取决于 Android System WebView 及页面本身。</string>
-    <string name="privacy_body">仅保存外观偏好设置。本模块无网络权限，不会新增设备操作、购买或合约更改功能，也不访问设备密钥或合约数据。本应用为非官方工具，与 CANDY HOUSE 或 KDDI 无关。</string>
+    <string name="compatibility_body">支持 povo 和 UgreenConnect。需要 Android 15 或更高版本，以及支持 API 102 的框架（如 Vector 或 NPatch）。应用更新后，无法识别结构的界面会保留原有配色。</string>
+    <string name="privacy_body">设置、兼容性检查结果和崩溃保护状态仅保存在本机。设置应用没有联网权限。本模块只调整界面配色，不会控制设备、购买商品或更改套餐。本应用为非官方工具，与 KDDI 和 UGREEN 无关。</string>
     <string name="guard_title">崩溃保护</string>
     <string name="guard_body">当单个应用在 2 分钟内确认崩溃 3 次时，将独立停止该应用的外观修改。正常退出与手动重载不计入次数。如需恢复，请在对应应用的标签页点击“清除保护”。</string>
     <string name="guard_reset">清除保护</string>
     <string name="github">在 GitHub 查看源码</string>
     <string name="language">语言</string>
     <string name="system_language">跟随系统语言</string>
-    <string name="sesame_title">Sesame</string>
     <string name="ugreen_title">UgreenConnect</string>
     <string name="ugreen_preview_name">设备</string>
     <string name="ugreen_preview_detail">连接状态与端口输出</string>

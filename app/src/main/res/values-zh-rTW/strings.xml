@@ -1,18 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="legal_title">開放原始碼授權條款</string>
-    <string name="legal_catalog_hint">選擇元件以檢視詳細資訊</string>
     <string name="legal_search">搜尋函式庫</string>
     <string name="legal_back">返回</string>
     <string name="legal_license_text">授權條款全文</string>
     <string name="legal_notices">歸屬與聲明</string>
     <string name="legal_no_results">沒有符合的函式庫</string>
     <string name="legal_load_error">無法開啟此授權條款。</string>
-    <string name="legal_reference_only">僅供 API 參考 · 未封裝於 APK</string>
-    <string name="legal_distribution_notices">第三方聲明</string>
     <string name="app_name">Dark App Tools</string>
     <string name="module_description">為支援的應用程式提供深色外觀。適用於 Vector 或 NPatch（API 102）。</string>
-    <string name="display_tab">外觀</string>
     <string name="about_tab">設定 / 關於</string>
     <string name="enabled">變更 %1$s 的外觀</string>
     <string name="enabled_note">調整此應用程式的背景、文字與單色介面圖示。</string>
@@ -22,8 +18,6 @@
     <string name="mode_light">原始淺色外觀</string>
     <string name="restart_note">變更設定或系統主題後，請從應用程式資訊中強制停止目標應用程式並重新開啟。無需重新啟動裝置。</string>
     <string name="preview_title">配色預覽</string>
-    <string name="preview_name">裝置名稱</string>
-    <string name="preview_detail">連線狀態</string>
     <string name="preview_note">外觀範例。相片與裝置狀態指示顏色將保留原始色彩。</string>
     <string name="status_title">模組狀態</string>
     <string name="status_waiting">請啟用模組並開啟目標應用程式。</string>
@@ -39,15 +33,14 @@
     <string name="setup_title">開始使用</string>
     <string name="setup_body">在 Vector 或 NPatch 中為要修改的應用程式啟用 Dark App Tools。安裝目標應用程式後開啟本設定，接著關閉並重新開啟各目標應用程式即可生效。NPatch 可在無 root 環境下運作。</string>
     <string name="compatibility">相容性</string>
-    <string name="compatibility_body">需要 Android 15 以上版本及支援 API 102 的架構（例如 Vector 或 NPatch）。已驗證 povo 1.71.0-JP 與 1.72.0-JP 的算繪介面。算繪不相容的宿主版本將保留原始外觀。網頁內容亦取決於 Android System WebView 與網頁本身。</string>
-    <string name="privacy_body">僅儲存外觀偏好設定。本模組沒有網路權限，不會新增裝置操作、購買或合約變更功能，亦不會存取裝置金鑰或合約資料。此為非官方工具，與 CANDY HOUSE 或 KDDI 無關。</string>
+    <string name="compatibility_body">支援 povo 和 UgreenConnect。需要 Android 15 以上版本，以及支援 API 102 的框架（例如 Vector 或 NPatch）。應用程式更新後，若無法辨識畫面結構，該畫面會保留原有配色。</string>
+    <string name="privacy_body">設定、相容性檢查結果和當機保護狀態僅儲存在本機。設定應用程式沒有連網權限。本模組只調整畫面配色，不會控制裝置、購買商品或變更資費方案。本應用程式為非官方工具，與 KDDI 和 UGREEN 無關。</string>
     <string name="guard_title">當機保護</string>
     <string name="guard_body">若個別應用程式在 2 分鐘內確認發生 3 次當機，將獨立停止該應用程式的外觀變更。正常結束與手動重新載入不計入次數。若要恢復，請在該應用程式的分頁中點選「解除保護」。</string>
     <string name="guard_reset">解除保護</string>
     <string name="github">在 GitHub 檢視原始碼</string>
     <string name="language">語言</string>
     <string name="system_language">跟隨系統語言</string>
-    <string name="sesame_title">Sesame</string>
     <string name="ugreen_title">UgreenConnect</string>
     <string name="ugreen_preview_name">裝置</string>
     <string name="ugreen_preview_detail">連線狀態與連接埠輸出</string>

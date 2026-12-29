@@ -18,7 +18,6 @@ import android.os.Process
 import android.util.Log
 import android.util.TypedValue
 import android.view.View
-import android.webkit.WebView
 import android.widget.ImageView
 import android.widget.TextView
 import dev.ryuya.xposedkit.AutoDeoptSession
@@ -28,10 +27,8 @@ import dev.ryuya.xposedkit.HotReloadGate
 import dev.ryuya.xposedkit.InlineDeoptimizer
 import dev.ryuya.xposedkit.PendingOldHooks
 import dev.ryuya.xposedkit.ProcessGuards
-import dev.ryuya.xposedkit.snapshotElements
 import net.ryuya_dev.darkapps.compat.DexSymbols
 import net.ryuya_dev.darkapps.compat.PovoBindings
-import net.ryuya_dev.darkapps.compat.SesameBindings
 import net.ryuya_dev.darkapps.compat.compatibleDeclaredMethod
 import net.ryuya_dev.darkapps.compat.compatibleField
 import net.ryuya_dev.darkapps.compat.compatibleName
@@ -43,13 +40,9 @@ import io.github.libxposed.api.XposedModuleInterface.HotReloadedParam
 import io.github.libxposed.api.XposedModuleInterface.HotReloadingParam
 import io.github.libxposed.api.XposedModuleInterface.PackageReadyParam
 import java.lang.ref.WeakReference
-import java.lang.reflect.Constructor
 import java.lang.reflect.Executable
-import java.lang.reflect.Field
 import java.lang.reflect.Method
 import java.lang.reflect.Modifier
-import java.util.Collections
-import java.util.WeakHashMap
 
 /** 対応アプリのメインプロセスで外観に関するフックだけを登録する。 */
 class HookEntry : XposedModule() {
@@ -80,8 +73,6 @@ class HookEntry : XposedModule() {
     private val drawingTransactions = mutableListOf<HookTransaction>()
     private val hookedMethods = linkedSetOf<Method>()
     private val deoptSessions = mutableMapOf<AutoDeoptSession, CancelHandle>()
-    private val sesameWebViews = Collections.newSetFromMap(WeakHashMap<WebView, Boolean>())
-    private val sesamePageCallbacks = mutableSetOf<Method>()
 
     override fun onPackageReady(param: PackageReadyParam) {
         if (lifecycleInstalled || hotReloadGate.isRetired) return
@@ -200,15 +191,6 @@ class HookEntry : XposedModule() {
     }
 
     private fun installHooks(): Boolean = feature { intercept ->
-        if (app == SupportedApp.SESAME) {
-            intercept(
-                WebView::class.java.compatibleDeclaredMethod("loadUrl", String::class.java),
-                Hooker { chain ->
-                    appearance?.prepareWebNavigation(chain.getThisObject() as WebView)
-                    chain.proceed()
-                },
-            )
-        }
         intercept(Dialog::class.java.compatibleDeclaredMethod("show"), Hooker { chain ->
             val result = chain.proceed()
             appearance?.window((chain.getThisObject() as Dialog).window)
@@ -271,7 +253,7 @@ class HookEntry : XposedModule() {
 
     private fun mapDrawable(resources: Resources, id: Int, original: Drawable?): Drawable? {
         val host = appearance?.takeIf { it.dark() } ?: return original
-        val artwork = host.artwork.map(resources, id, original)
+        val artwork = host.artwork?.map(resources, id, original) ?: original
         val drawable = host.ugreen?.drawable(resources, id, artwork) ?: artwork
         return host.icons.map(resources, id, drawable)
     }
@@ -361,7 +343,6 @@ class HookEntry : XposedModule() {
     }
 
     private fun releaseDrawing() {
-        sesamePageCallbacks.clear()
         drawingTransactions.asReversed().forEach { it.releaseAll() }
         drawingTransactions.clear()
         hookedMethods.clear()
@@ -393,14 +374,11 @@ class HookEntry : XposedModule() {
             guard = guard,
             active = { active(token) },
             post = { post(token, action = it) },
-            clearWebStyles = ::clearWebStyles,
             releaseDrawing = { post(token) { releaseDrawing() } },
-            observeSesameWebView = ::observeSesameWebView,
         )
         appearance = host
         if (host.dark()) {
             if (target == SupportedApp.POVO) feature { installListBinding(context.classLoader, it) }
-            if (target == SupportedApp.SESAME) feature { installSesameAppearanceBinding(host, it) }
             host.ugreen?.let { ugreen ->
                 feature { ugreen.installReactHooks(context.classLoader, it, ::reportUgreenUnavailable) }
             }
@@ -412,11 +390,6 @@ class HookEntry : XposedModule() {
         pendingActivity.get()?.takeUnless { it.isDestroyed || it.isFinishing }?.let { activity ->
             host.prepare(activity)
             host.activityCreated(activity)
-            if (target == SupportedApp.SESAME && host.dark() && reconnectState == null) {
-                post(token) {
-                    if (host.dark() && !activity.isDestroyed && !activity.isFinishing) activity.recreate()
-                }
-            }
         }
         pendingActivity.clear()
         val roots = reconnectState?.getOrNull(1) as? Array<*>
@@ -451,82 +424,6 @@ class HookEntry : XposedModule() {
             val added = hookedMethods.filter { it !in before }
             if (added.isNotEmpty()) scheduleDeopt(context, "darkapps_ugreen_profile", added)
             host.restoreRoots(host.exportRoots())
-        }
-    }
-
-    private fun clearWebStyles() {
-        sesameWebViews.snapshotElements().forEach { view -> protectHost { SesameWebAppearance.remove(view) } }
-        sesameWebViews.clear()
-    }
-
-    private fun observeSesameWebView(view: WebView) {
-        if (appearance?.dark() != true || view in sesameWebViews) return
-        val callback = view.webViewClient.javaClass.getMethod(
-            "onPageFinished", WebView::class.java, String::class.java,
-        )
-        if (callback !in sesamePageCallbacks) {
-            val registered = feature { intercept ->
-                intercept(callback, Hooker { chain ->
-                    val result = chain.proceed()
-                    val web = chain.getArg(0) as? WebView
-                    if (appearance?.dark() == true && web != null && web in sesameWebViews)
-                        SesameWebAppearance.apply(web)
-                    result
-                })
-            }
-            if (!registered) return
-            sesamePageCallbacks.add(callback)
-            appearance?.context?.let { scheduleDeopt(it, "darkapps_sesame_web", listOf(callback)) }
-        }
-        sesameWebViews.add(view)
-        SesameWebAppearance.apply(view)
-    }
-
-    private fun installSesameAppearanceBinding(host: HostAppearance, intercept: (Executable, Hooker) -> Unit) {
-        try {
-            val loader = host.context.classLoader
-            val (stateName, methodName) = if (DexSymbols.provenClass(loader, SesameBindings.APPEARANCE_STATE)) {
-                val method = DexSymbols.provenBinding(loader, SesameBindings.APPEARANCE_APPLY) ?: return
-                SesameBindings.APPEARANCE_STATE to method
-            } else {
-                val info = host.packageInfo
-                reviewedSesameAppearanceBinding(info.longVersionCode, info.versionName) ?: return
-            }
-            val state = DexSymbols.findClass(stateName, loader)
-            val activity = DexSymbols.findClass("co.candyhouse.app.SesameActivity", loader)
-            val setters = activity.declaredMethods.filter { method ->
-                method.name == methodName && method.parameterTypes.contentEquals(arrayOf(state)) &&
-                    method.returnType == Void.TYPE && Modifier.isPublic(method.modifiers) &&
-                    !Modifier.isStatic(method.modifiers)
-            }
-            if (setters.size != 1) {
-                log(5, "DarkAppTools", "Sesame appearance method signature changed")
-                return
-            }
-            val contract = resolveSesameStateContract(state) ?: return
-            intercept(setters.single(), Hooker { chain ->
-                val original = chain.getArg(0)
-                val current = appearance
-                val adapted = if (current?.dark() == true && original != null) contract.darkState(original) else null
-                val result = if (adapted != null && adapted !== original) {
-                    chain.proceed(arrayOf(adapted))
-                } else chain.proceed()
-                if (current?.dark() == true)
-                    current.window((chain.getThisObject() as Activity).window)
-                result
-            })
-            // onCreate 後に設定の読み取りが許可された場合、セサミはルートビューをライト配色で描画済み。
-            // 確認済みの外観適用メソッドをもう一度だけ呼び出す。
-            pendingActivity.get()?.takeUnless { it.isDestroyed || it.isFinishing }
-                ?.takeIf { activity.isInstance(it) }?.let { shown ->
-                    val prefs = shown.getSharedPreferences("appearance", 0)
-                    val cover = if (prefs.contains("cover")) prefs.getInt("cover", 0) else null
-                    setters.single().invoke(shown, contract.darkState(savedCover = cover))
-                }
-            log(4, "DarkAppTools", "Sesame appearance system-bar binding installed")
-        } catch (unavailable: ReflectiveOperationException) {
-            log(5, "DarkAppTools", "Sesame appearance binding unavailable: " +
-                unavailable.javaClass.simpleName + ": " + unavailable.message)
         }
     }
 
@@ -642,55 +539,4 @@ class HookEntry : XposedModule() {
             session.scheduleCallGraph(context)
         }
     }
-}
-
-/** DexKit の結果が届く前は、確認済みの版に限り無名パッケージの型名と適用メソッド名を使う。 */
-internal fun reviewedSesameAppearanceBinding(versionCode: Long, versionName: String?): Pair<String, String>? {
-    if (versionName != "3.0.266") return null
-    return when (versionCode) {
-        956L -> "g8" to "d"
-        978L -> "m1" to "h"
-        else -> null
-    }
-}
-
-internal fun adaptSesameCoverColor(cover: Any?): Any? =
-    if (cover is Int && DarkPalette.background(cover) != cover) SesameAppearance.WEB_PAGE_BACKGROUND
-    else cover
-
-internal data class SesameStateContract(
-    val constructor: Constructor<*>,
-    val darkField: Field,
-    val coverField: Field,
-) {
-    fun darkState(original: Any? = null, savedCover: Int? = null): Any {
-        val cover = if (original != null) coverField.get(original) else savedCover
-        val adaptedCover = adaptSesameCoverColor(cover)
-        // ダーク表示に切り替わった後も、ライト表示時の白いカバーだけが残る場合がある。
-        if (original != null && darkField.getBoolean(original) && adaptedCover == cover) return original
-        return constructor.newInstance(
-            true, SesameAppearance.WEB_PAGE_BACKGROUND, SesameAppearance.WEB_PAGE_BACKGROUND, adaptedCover,
-        )
-    }
-}
-
-/** 外観状態の型が一意に一致した場合だけ、非公開のコンストラクタとフィールドへのアクセスを許可する。 */
-internal fun resolveSesameStateContract(state: Class<*>): SesameStateContract? {
-    val signature = arrayOf(
-        Boolean::class.javaPrimitiveType,
-        Int::class.javaPrimitiveType,
-        Int::class.javaPrimitiveType,
-        Int::class.javaObjectType,
-    )
-    val constructor = state.declaredConstructors.singleOrNull {
-        it.parameterTypes.contentEquals(signature)
-    } ?: return null
-    val fields = state.declaredFields
-    val darkField = fields.singleOrNull { it.type == Boolean::class.javaPrimitiveType } ?: return null
-    val coverField = fields.singleOrNull { it.type == Int::class.javaObjectType } ?: return null
-    return SesameStateContract(
-        constructor.apply { isAccessible = true },
-        darkField.apply { isAccessible = true },
-        coverField.apply { isAccessible = true },
-    )
 }

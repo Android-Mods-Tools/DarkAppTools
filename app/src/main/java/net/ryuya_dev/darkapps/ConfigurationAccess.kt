@@ -6,7 +6,6 @@ import android.content.Intent
 import android.content.pm.PackageManager.NameNotFoundException
 import android.app.BroadcastOptions
 import android.net.Uri
-import android.util.Log
 import kotlin.jvm.JvmStatic
 
 /* 限定した URI の読み取り許可で対象アプリから設定プロバイダを参照できるようにする。 */
@@ -31,11 +30,10 @@ object ConfigurationAccess {
                 dexkitUri,
                 Intent.FLAG_GRANT_READ_URI_PERMISSION,
             )
-        } catch (unavailable: NameNotFoundException) {
+        } catch (_: NameNotFoundException) {
             // 一つのアプリが未導入でもほかの対象には権限を付与する。
-            if (app == SupportedApp.SESAME) Log.w("DarkAppTools", "Sesame package not visible", unavailable)
-        } catch (unavailable: SecurityException) {
-            if (app == SupportedApp.SESAME) Log.w("DarkAppTools", "Sesame URI grant denied", unavailable)
+        } catch (_: SecurityException) {
+            // 権限の付与が拒否されても、ほかの対象アプリの処理を続ける。
         }
     }
 

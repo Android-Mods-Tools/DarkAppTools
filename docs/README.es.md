@@ -1,8 +1,8 @@
-# Dark App Tools
+# Dark App Tools v0.4.64
 
 [日本語](../README.md) · [English](../README.en.md) · [한국어](README.ko.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [Русский](README.ru.md) · [Português (Brasil)](README.pt-BR.md) · [Bahasa Indonesia](README.id.md) · [Türkçe](README.tr.md) · Español
 
-Dark App Tools es un módulo Xposed no oficial que añade modo oscuro a Sesame, povo y UgreenConnect. Para cada aplicación puedes activar o desactivar los cambios de apariencia y elegir entre **Seguir el tema del dispositivo**, **Siempre oscuro** o **Apariencia clara original**.
+Dark App Tools es un módulo Xposed no oficial que añade modo oscuro a povo y UgreenConnect. Para cada aplicación puedes activar o desactivar los cambios de apariencia y elegir entre **Seguir el tema del dispositivo**, **Siempre oscuro** o **Apariencia clara original**.
 
 **Requisitos:** Android 15 (API 35) o posterior, un dispositivo ARM de 64 bits (`arm64-v8a`) y un framework compatible con Xposed API 102, como Vector o NPatch. No hace falta instalar ninguna otra aplicación de Android Mods Tools.
 
@@ -12,7 +12,7 @@ Puedes instalar o actualizar usando el APK de lanzamiento firmado desde [GitHub 
 
 ### Uso con Vector
 
-1. Activa Dark App Tools en Vector y añade al alcance (scope) las aplicaciones cuya apariencia quieras modificar.
+1. Activa Dark App Tools en Vector y selecciona povo, UgreenConnect o ambas aplicaciones en el ámbito del módulo.
 2. Abre la pestaña de cada aplicación objetivo en Dark App Tools, activa los cambios de apariencia y elige un tema.
 3. Pulsa **Información de la aplicación objetivo**, fuerza la detención de la aplicación objetivo y vuelve a abrirla. No es necesario reiniciar el dispositivo ni SystemUI.
 
@@ -28,21 +28,20 @@ Probado con [NPatch 1.1.0](https://github.com/7723mod/NPatch/releases/tag/v1.1.0
 2. Parchea la aplicación objetivo en NPatch usando el modo Local y añade Dark App Tools a su lista de módulos. En modo Integrado (Integrated), incrusta la misma versión de Dark App Tools.
 3. Instala la aplicación parcheada, elige un tema en Dark App Tools y vuelve a abrir la aplicación objetivo.
 
-En modo Local se verificaron las pantallas iniciales de Sesame 3.0.266 y povo 1.72.0-JP. La compilación de Google Play de UgreenConnect 1.6.0.6 cargó el módulo en modo Integrado, pero la aplicación se detuvo en su propia comprobación de licencia en el emulador.
+En modo Local se verificó la pantalla inicial de povo 1.72.0-JP. La compilación de Google Play de UgreenConnect 1.6.0.6 cargó el módulo en modo Integrado, pero la aplicación se detuvo en su propia comprobación de licencia en el emulador.
 
 ## Aplicaciones compatibles y cambios de apariencia
 
-El módulo adapta fondos, texto, iconos monocromos e iconos de interfaz integrados verificados al modo oscuro, conservando los colores con significado funcional como los indicadores rojo y verde azulado del estado de dispositivos en Sesame y los acentos amarillos de povo.
+El módulo adapta al modo oscuro los fondos, el texto, los iconos monocromos y algunos iconos de la interfaz. Mantiene los acentos amarillos de povo y los colores de los indicadores de estado en UgreenConnect.
 
 | Aplicación | Versiones verificadas | Ajustes principales |
 | --- | --- | --- |
-| Sesame | 3.0.266 (versionCode 906, 951, 956, 978) | Campo de búsqueda, barras del sistema superior e inferior y pantalla de inicio. En WebView, la barra de estado y el fondo de la ventana de borde a borde coinciden con el fondo de la página. |
 | povo | 1.71.0-JP, 1.72.0-JP | El fondo opaco del perfil hace más legibles los elementos, las flechas blancas y los iconos de edición de dirección y pago. En la lista de notificaciones, las nuevas filas se recolorean antes de aparecer al desplazarse. |
 | UgreenConnect | 1.6.0.6 (69), 1.7.0.9 (78) | Lista de dispositivos, salida de puertos del cargador, Mi página y las pantallas de idioma, gestión de permisos, privacidad, comentarios e información de la aplicación que se abren desde ella. |
 
-Las pruebas en un dispositivo físico con Android 17 cubrieron las pantallas de inicio de Sesame y povo 1.71.0-JP, la lista de paquetes adicionales (toppings) y el perfil de povo, el desplazamiento de la lista de notificaciones y la restauración de los colores originales al desactivar el módulo. En el mismo dispositivo también se verificaron la lista de dispositivos, Mi página y la salida de puertos del cargador en UgreenConnect 1.6.0.6. El código de renderizado de povo 1.72.0-JP se cotejó con el APK oficial.
+Las pruebas en un dispositivo físico con Android 17 cubrieron la pantalla de inicio de povo 1.71.0-JP, la lista de paquetes adicionales (toppings) y el perfil de povo, el desplazamiento de la lista de notificaciones y la restauración de los colores originales al desactivar el módulo. En el mismo dispositivo también se verificaron la lista de dispositivos, Mi página y la salida de puertos del cargador en UgreenConnect 1.6.0.6. El código de renderizado de povo 1.72.0-JP se cotejó con el APK oficial.
 
-**Las pantallas de inicio de Sesame y UgreenConnect** las dibuja Android antes de que arranquen las aplicaciones. Tras cambiar el tema, abre la aplicación una vez para ver los nuevos colores de la pantalla de inicio en el siguiente lanzamiento. Antes de quitar UgreenConnect del alcance de Vector, desactiva los cambios de apariencia y ábrela una vez para restaurar también los colores originales de su pantalla de inicio.
+Android dibuja **la pantalla de inicio de UgreenConnect** antes de que se inicie la aplicación. Tras cambiar el tema, abre la aplicación una vez para ver los nuevos colores de la pantalla de inicio en el siguiente lanzamiento. Antes de quitar UgreenConnect del alcance de Vector, desactiva los cambios de apariencia y ábrela una vez para restaurar también los colores originales de su pantalla de inicio.
 
 ## Pantalla de ajustes y licencias
 
@@ -67,7 +66,7 @@ Puedes cambiar el idioma de visualización desde el selector interno de la aplic
 **Tras actualizar una aplicación objetivo**, abre Dark App Tools una vez para completar la preparación y luego vuelve a abrir la aplicación objetivo. Puedes comprobar el **Estado del módulo** en la pestaña de la aplicación correspondiente.
 
 - **Las comprobaciones de compatibilidad** usan DexKit para analizar el código de renderizado del APK base y los Split APKs. Dark App Tools guarda los resultados en caché por separado para cada aplicación objetivo en su propio almacenamiento y los reutiliza mientras no cambie la configuración.
-- **En versiones más recientes de las aplicaciones objetivo**, los ajustes de pantallas como el WebView de Sesame y Mi página de UgreenConnect siguen aplicándose siempre que coincida su estructura. UgreenConnect restablece la conexión con los ajustes tras actualizarse y aplica los colores elegidos a las pantallas estándar. No existe un límite superior fijo de versión de Android, pero el módulo detiene cualquier función cuyo objetivo no pueda identificarse de forma única. No se garantiza la compatibilidad con todas las actualizaciones del sistema operativo o de las aplicaciones.
+- **En versiones más recientes de las aplicaciones objetivo**, los ajustes de pantallas como Mi página de UgreenConnect siguen aplicándose siempre que coincida su estructura. UgreenConnect restablece la conexión con los ajustes tras actualizarse y aplica los colores elegidos a las pantallas estándar. No existe un límite superior fijo de versión de Android, pero el módulo detiene cualquier función cuyo objetivo no pueda identificarse de forma única. No se garantiza la compatibilidad con todas las actualizaciones del sistema operativo o de las aplicaciones.
 
 ### Protección contra fallos (CrashGuard)
 
@@ -76,21 +75,21 @@ Tras **tres fallos confirmados en dos minutos** en la misma aplicación, CrashGu
 - Para **quitar la protección manualmente**, pulsa **Limpiar protección** en la pestaña de la aplicación afectada y vuelve a abrirla.
 - La protección se **elimina automáticamente** cuando cambia la versión del módulo o de la aplicación objetivo, o cuando una actualización del sistema cambia `Build.FINGERPRINT`.
 
-## Migración desde 0.2.x o el antiguo Sesame UI Tools
+## Migración de ajustes desde la versión 0.2.x
 
 La versión 0.3.0 y posteriores usan el nombre de paquete `net.ryuya_dev.darkapps`. Android lo instala de forma independiente respecto a `dev.ryuya.sesameui` usado hasta 0.2.x, por lo que es necesario migrar los ajustes.
 
 1. Instala el nuevo APK de lanzamiento firmado manteniendo instalada la versión anterior.
-2. Transfiere manualmente el estado activado y el tema de Sesame y povo, así como el idioma de Dark App Tools. Si dispones de root y ADB, también puedes usar la herramienta auxiliar de la [guía de migración (en japonés)](migration.md) para hacer copia de seguridad, migrar y verificar los ajustes.
+2. Transfiere manualmente el estado de activación y el tema de povo, así como el idioma de Dark App Tools. Si dispones de root y ADB, también puedes usar la herramienta auxiliar de la [guía de migración (en japonés)](migration.md) para hacer copia de seguridad, migrar y verificar los ajustes.
 3. Desactiva el módulo antiguo en Vector y activa el nuevo módulo Dark App Tools.
-4. Fuerza la detención y vuelve a abrir Sesame y povo, y comprueba su apariencia y el **Estado del módulo**.
-5. Tras confirmar que la nueva versión funciona correctamente, desinstala solo el módulo antiguo. Las aplicaciones originales de Sesame y povo siguen siendo necesarias.
+4. Fuerza la detención de povo, vuelve a abrir la aplicación y comprueba su apariencia y el **Estado del módulo**. Si usas UgreenConnect, elige su tema en el nuevo módulo.
+5. Tras confirmar que la nueva versión funciona correctamente, desinstala solo el módulo antiguo.
 
 ## Limitaciones y privacidad
 
 El módulo no cubre todas las pantallas ni todas las implementaciones de dibujo personalizado. No invierte de forma indiscriminada fotos, vídeos, banners publicitarios ni códigos QR. Las fotos y el contenido web pueden conservar zonas claras. Los colores web también dependen de Android System WebView y de la propia página. Los navegadores externos y otras aplicaciones quedan fuera del alcance del módulo.
 
-La aplicación de ajustes carece de permiso de red, no envía telemetría ni muestra anuncios. Los ajustes, los resultados de compatibilidad y el estado de la protección contra fallos permanecen en el dispositivo. El módulo no añade ni modifica controles de dispositivos, compras ni gestión de contratos. Es un proyecto no oficial sin afiliación con CANDY HOUSE ni con KDDI.
+La aplicación de ajustes carece de permiso de red, no envía telemetría ni muestra anuncios. Los ajustes, los resultados de compatibilidad y el estado de la protección contra fallos permanecen en el dispositivo. El módulo no añade ni modifica controles de dispositivos, compras ni gestión de contratos. Es un proyecto no oficial sin afiliación con KDDI ni con UGREEN.
 
 ## Archivos de lanzamiento y especificaciones de compilación
 

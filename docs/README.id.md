@@ -1,8 +1,8 @@
-# Dark App Tools
+# Dark App Tools v0.4.64
 
 [日本語](../README.md) · [English](../README.en.md) · [한국어](README.ko.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [Русский](README.ru.md) · [Português (Brasil)](README.pt-BR.md) · Bahasa Indonesia · [Türkçe](README.tr.md) · [Español](README.es.md)
 
-Dark App Tools adalah modul Xposed tidak resmi yang menambahkan mode gelap pada Sesame, povo, dan UgreenConnect. Untuk setiap aplikasi, Anda dapat mengaktifkan atau menonaktifkan perubahan tampilan serta memilih tema **Ikuti tema perangkat**, **Selalu gelap**, atau **Tampilan terang asli**.
+Dark App Tools adalah modul Xposed tidak resmi yang menambahkan mode gelap pada povo dan UgreenConnect. Untuk setiap aplikasi, Anda dapat mengaktifkan atau menonaktifkan perubahan tampilan serta memilih tema **Ikuti tema perangkat**, **Selalu gelap**, atau **Tampilan terang asli**.
 
 **Persyaratan:** Android 15 (API 35) atau lebih baru, perangkat ARM 64-bit (`arm64-v8a`), serta framework yang mendukung Xposed API 102 seperti Vector atau NPatch. Tidak perlu memasang aplikasi Android Mods Tools lainnya.
 
@@ -12,7 +12,7 @@ Pasang atau perbarui menggunakan APK rilis bertanda tangan dari [GitHub Releases
 
 ### Menggunakan dengan Vector
 
-1. Aktifkan Dark App Tools di Vector dan tambahkan aplikasi yang ingin diubah tampilannya ke dalam cakupan (scope) modul.
+1. Aktifkan Dark App Tools di Vector, lalu pilih povo, UgreenConnect, atau keduanya dalam cakupan modul.
 2. Buka tab masing-masing aplikasi target di Dark App Tools, aktifkan perubahan tampilan, lalu pilih tema.
 3. Ketuk **Info aplikasi target**, paksa berhenti aplikasi target, lalu buka kembali. Tidak perlu memulai ulang perangkat atau SystemUI.
 
@@ -28,21 +28,20 @@ Telah diuji pada [NPatch 1.1.0](https://github.com/7723mod/NPatch/releases/tag/v
 2. Patch aplikasi target menggunakan mode Local di NPatch lalu tambahkan Dark App Tools ke cakupan modulnya. Pada mode Integrated, sematkan versi Dark App Tools yang sama.
 3. Pasang aplikasi hasil patch, pilih tema di Dark App Tools, lalu buka kembali aplikasi target.
 
-Layar pertama kali dijalankan pada Sesame 3.0.266 dan povo 1.72.0-JP telah diverifikasi dalam mode Local. Versi Google Play dari UgreenConnect 1.6.0.6 berhasil memuat modul dalam mode Integrated, tetapi aplikasi berhenti pada pemeriksaan lisensi bawaannya di emulator.
+Tampilan awal povo 1.72.0-JP telah diverifikasi dalam mode Local. Versi Google Play dari UgreenConnect 1.6.0.6 berhasil memuat modul dalam mode Integrated, tetapi aplikasi berhenti pada pemeriksaan lisensi bawaannya di emulator.
 
 ## Aplikasi yang didukung dan perubahan tampilan
 
-Modul menyesuaikan latar belakang, teks, ikon monokrom, serta ikon UI bawaan yang telah terverifikasi agar sesuai dengan mode gelap. Warna yang memiliki arti khusus tetap dipertahankan, seperti indikator merah dan biru kehijauan untuk status perangkat pada Sesame serta aksen kuning pada povo.
+Modul menyesuaikan latar belakang, teks, ikon monokrom, serta ikon UI bawaan yang telah terverifikasi agar sesuai dengan mode gelap. Warna yang memiliki arti khusus tetap dipertahankan, seperti aksen kuning pada povo dan warna indikator status perangkat di UgreenConnect.
 
 | Aplikasi | Versi terverifikasi | Penyesuaian utama |
 | --- | --- | --- |
-| Sesame | 3.0.266 (versionCode 906, 951, 956, 978) | Kolom pencarian, bilah sistem atas dan bawah, serta layar pembuka. Di WebView, bilah status dan latar belakang jendela hingga tepi layar diselaraskan dengan latar halaman. |
 | povo | 1.71.0-JP, 1.72.0-JP | Latar belakang profil dibuat tidak transparan agar setiap item, panah putih, serta ikon edit alamat dan metode pembayaran lebih mudah dilihat. Pada daftar notifikasi, baris yang muncul saat digulir diwarnai ulang sebelum ditampilkan. |
 | UgreenConnect | 1.6.0.6 (69), 1.7.0.9 (78) | Daftar perangkat, output port pengisi daya, Halaman Saya, serta layar bahasa, manajemen izin, privasi, masukan, dan info aplikasi yang dibuka dari Halaman Saya. |
 
-Pengujian pada perangkat fisik Android 17 mencakup layar beranda Sesame dan povo 1.71.0-JP, daftar paket tambahan (topping) dan profil povo, pengguliran daftar notifikasi, serta pemulihan warna asli saat dinonaktifkan. Pada perangkat yang sama juga diuji daftar perangkat, Halaman Saya, dan output port pengisi daya UgreenConnect 1.6.0.6. Kode perenderan povo 1.72.0-JP dicocokkan dengan APK resmi.
+Pengujian pada perangkat fisik Android 17 mencakup layar beranda povo 1.71.0-JP, daftar paket tambahan (topping) dan profil povo, pengguliran daftar notifikasi, serta pemulihan warna asli saat dinonaktifkan. Pada perangkat yang sama juga diuji daftar perangkat, Halaman Saya, dan output port pengisi daya UgreenConnect 1.6.0.6. Kode perenderan povo 1.72.0-JP dicocokkan dengan APK resmi.
 
-**Layar pembuka Sesame dan UgreenConnect** digambar oleh Android sebelum aplikasi mulai berjalan. Setelah mengganti tema, buka aplikasi sekali agar warna layar pembuka yang baru terlihat pada peluncuran berikutnya. Sebelum menghapus UgreenConnect dari cakupan Vector, nonaktifkan perubahan tampilan lalu buka sekali agar layar pembuka kembali ke warna aslinya.
+**Layar pembuka UgreenConnect** digambar oleh Android sebelum aplikasi mulai berjalan. Setelah mengganti tema, buka aplikasi sekali agar warna layar pembuka yang baru terlihat pada peluncuran berikutnya. Sebelum menghapus UgreenConnect dari cakupan Vector, nonaktifkan perubahan tampilan lalu buka sekali agar layar pembuka kembali ke warna aslinya.
 
 ## Layar setelan dan lisensi
 
@@ -67,7 +66,7 @@ Anda dapat mengganti bahasa tampilan baik dari pemilih bahasa di dalam aplikasi 
 **Setelah memperbarui aplikasi target**, buka Dark App Tools sekali untuk menyelesaikan persiapan, lalu buka kembali aplikasi target. Anda dapat memeriksa **Status modul** di tab aplikasi yang bersangkutan.
 
 - **Pemeriksaan kompatibilitas** menggunakan DexKit untuk memeriksa kode perenderan di APK dasar dan Split APK. Dark App Tools menyimpan cache hasil per aplikasi target di penyimpanan internalnya dan menggunakannya kembali selama konfigurasi tidak berubah.
-- **Pada versi baru aplikasi target**, penyesuaian untuk layar seperti WebView pada Sesame dan Halaman Saya pada UgreenConnect tetap diterapkan selama struktur layarnya cocok. UgreenConnect memulihkan koneksi ke setelan setelah pembaruan dan menerapkan warna pilihan ke layar standar. Tidak ada batas atas tetap untuk versi Android, namun modul akan menonaktifkan fitur apa pun yang targetnya tidak dapat diidentifikasi secara unik. Kompatibilitas dengan setiap pembaruan OS atau aplikasi tidak dijamin.
+- **Pada versi baru aplikasi target**, penyesuaian untuk layar seperti Halaman Saya pada UgreenConnect tetap diterapkan selama struktur layarnya cocok. UgreenConnect memulihkan koneksi ke setelan setelah pembaruan dan menerapkan warna pilihan ke layar standar. Tidak ada batas atas tetap untuk versi Android, namun modul akan menonaktifkan fitur apa pun yang targetnya tidak dapat diidentifikasi secara unik. Kompatibilitas dengan setiap pembaruan OS atau aplikasi tidak dijamin.
 
 ### Perlindungan crash (CrashGuard)
 
@@ -76,21 +75,21 @@ Setelah terjadi **tiga crash terkonfirmasi dalam dua menit** pada aplikasi yang 
 - Untuk **menghapus perlindungan secara manual**, ketuk **Hapus perlindungan** di tab aplikasi yang terdampak, lalu buka kembali aplikasinya.
 - Perlindungan akan **terhapus secara otomatis** ketika versi modul atau aplikasi target berubah, atau saat pembaruan OS mengubah `Build.FINGERPRINT`.
 
-## Migrasi dari 0.2.x atau Sesame UI Tools lama
+## Migrasi setelan dari versi 0.2.x
 
 Mulai versi 0.3.0, nama paket berubah menjadi `net.ryuya_dev.darkapps`. Android memasangnya terpisah dari `dev.ryuya.sesameui` yang digunakan hingga versi 0.2.x, sehingga setelan perlu dipindahkan.
 
 1. Pasang APK rilis bertanda tangan yang baru sembari tetap mempertahankan versi lama.
-2. Pindahkan secara manual status aktif dan tema untuk Sesame dan povo serta setelan bahasa Dark App Tools. Jika tersedia root dan ADB, Anda juga dapat memakai skrip bantu pada [panduan migrasi (bahasa Jepang)](migration.md) untuk mencadangkan, memindahkan, dan memverifikasi setelan.
+2. Pindahkan secara manual status aktif dan tema untuk povo serta setelan bahasa Dark App Tools. Jika tersedia root dan ADB, Anda juga dapat memakai skrip bantu pada [panduan migrasi (bahasa Jepang)](migration.md) untuk mencadangkan, memindahkan, dan memverifikasi setelan.
 3. Nonaktifkan modul lama di Vector, lalu aktifkan modul Dark App Tools yang baru.
-4. Paksa berhenti dan buka kembali Sesame dan povo, lalu periksa tampilannya serta **Status modul**.
-5. Setelah memastikan versi baru berfungsi dengan baik, hapus instalasi modul lama saja. Aplikasi Sesame dan povo yang asli tetap diperlukan.
+4. Paksa berhenti aplikasi povo, lalu buka kembali dan periksa tampilannya serta **Status modul**. Jika Anda menggunakan UgreenConnect, atur temanya di modul baru.
+5. Setelah memastikan versi baru berfungsi dengan baik, hapus instalasi modul lama saja.
 
 ## Keterbatasan dan privasi
 
 Modul ini tidak mencakup semua layar maupun setiap implementasi penggambaran kustom. Modul tidak membalikkan warna foto, video, spanduk iklan, atau kode QR secara sembarangan. Foto dan konten web mungkin masih menyisakan area terang. Warna halaman web juga bergantung pada Android System WebView serta dukungan halaman itu sendiri. Peramban eksternal dan aplikasi lain berada di luar cakupan modul.
 
-Aplikasi setelan tidak memiliki izin jaringan, tidak mengirimkan data penggunaan, dan bebas iklan. Setelan, hasil pemeriksaan kompatibilitas, dan status perlindungan crash disimpan secara lokal di perangkat. Modul tidak menambah atau mengubah kendali perangkat, pembelian, maupun pengelolaan kontrak. Ini adalah proyek tidak resmi yang tidak berafiliasi dengan CANDY HOUSE maupun KDDI.
+Aplikasi setelan tidak memiliki izin jaringan, tidak mengirimkan data penggunaan, dan bebas iklan. Setelan, hasil pemeriksaan kompatibilitas, dan status perlindungan crash disimpan secara lokal di perangkat. Modul tidak menambah atau mengubah kendali perangkat, pembelian, maupun pengelolaan kontrak. Ini adalah proyek tidak resmi yang tidak berafiliasi dengan KDDI maupun UGREEN.
 
 ## Berkas rilis dan spesifikasi build
 

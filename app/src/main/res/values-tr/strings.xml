@@ -1,18 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="legal_title">Açık kaynak lisansları</string>
-    <string name="legal_catalog_hint">Ayrıntılar için bir bileşen seçin</string>
     <string name="legal_search">Kitaplıklarda ara</string>
     <string name="legal_back">Geri</string>
     <string name="legal_license_text">Lisans metni</string>
     <string name="legal_notices">Atıflar</string>
     <string name="legal_no_results">Eşleşen kitaplık yok</string>
     <string name="legal_load_error">Bu lisans açılamadı.</string>
-    <string name="legal_reference_only">Yalnızca API referansı · pakete dahil değil</string>
-    <string name="legal_distribution_notices">Üçüncü taraf bildirimleri</string>
     <string name="app_name">Dark App Tools</string>
     <string name="module_description">Desteklenen uygulamalar için koyu görünüm. Vector veya NPatch (API 102) ile çalışır.</string>
-    <string name="display_tab">Görünüm</string>
     <string name="about_tab">Kurulum / Hakkında</string>
     <string name="enabled">%1$s görünümünü değiştir</string>
     <string name="enabled_note">Bu uygulamanın arka planını, metnini ve tek renkli arayüz simgelerini ayarlar.</string>
@@ -22,8 +18,6 @@
     <string name="mode_light">Özgün açık görünüm</string>
     <string name="restart_note">Ayarları veya sistem temasını değiştirdikten sonra hedef uygulamayı Uygulama bilgileri ekranından durmaya zorlayın ve yeniden açın. Cihazı yeniden başlatmak gerekmez.</string>
     <string name="preview_title">Renk önizlemesi</string>
-    <string name="preview_name">Cihaz adı</string>
-    <string name="preview_detail">Bağlantı durumu</string>
     <string name="preview_note">Örnek görünüm. Fotoğraflar ve cihaz durumu renkleri özgün renklerini korur.</string>
     <string name="status_title">Modül durumu</string>
     <string name="status_waiting">Modülü etkinleştirin ve hedef uygulamayı açın.</string>
@@ -39,15 +33,14 @@
     <string name="setup_title">Başlarken</string>
     <string name="setup_body">Değiştirmek istediğiniz uygulamalar için Vector veya NPatch içinde Dark App Tools modülünü etkinleştirin. Hedef uygulamaları yükledikten sonra bu ayarları açın, ardından her hedef uygulamayı kapatıp yeniden açın. NPatch root olmadan çalışabilir.</string>
     <string name="compatibility">Uyumluluk</string>
-    <string name="compatibility_body">Android 15 veya üzeri ve Vector ya da NPatch gibi API 102 destekli bir çerçeve gerektirir. povo 1.71.0-JP ve 1.72.0-JP çizim sözleşmeleri doğrulanmıştır. Uyumsuz çizime sahip sürümler özgün görünümünü korur. Web içeriği Android System WebView ve sayfanın kendisine de bağlıdır.</string>
-    <string name="privacy_body">Yalnızca görünüm tercihleri saklanır. Bu modülün ağ izni yoktur. Cihaz işlemleri, satın almalar veya sözleşme değişiklikleri eklemez; cihaz anahtarlarına ya da sözleşme verilerine erişmez. Resmî değildir; CANDY HOUSE veya KDDI ile bağlantılı değildir.</string>
+    <string name="compatibility_body">Modül, povo ve UgreenConnect uygulamalarını destekler. Android 15 veya üzeri bir sürüm ve Vector ya da NPatch gibi API 102 destekli bir çerçeve gerekir. Uygulama güncellendikten sonra yapısı tanınamayan ekranlar özgün renklerini korur.</string>
+    <string name="privacy_body">Ayarlar, uyumluluk denetimi sonuçları ve çökme korumasının durumu yalnızca cihazda saklanır. Ayarlar uygulamasının ağ erişim izni yoktur. Modül yalnızca arayüz renklerini değiştirir. Cihazları kontrol etmez, satın alma işlemi yapmaz ve tarifenizi değiştirmez. Bu resmî olmayan projenin KDDI veya UGREEN ile bağlantısı yoktur.</string>
     <string name="guard_title">Çökme koruması</string>
-    <string name="guard_body">İki dakika içinde doğrulanan üç çökmeden sonra görünüm değişiklikleri her uygulama için ayrı ayrı durdurulur. Normal çıkışlar ve elle yeniden yüklemeler sayılmaz. Devam etmek için ilgili uygulamanın sekmesinde Korumayı temizle seçeneğine dokunun.</string>
+    <string name="guard_body">Bir uygulamada iki dakika içinde üç çökme doğrulanırsa görünüm değişiklikleri yalnızca o uygulama için durdurulur. Normal çıkışlar ve elle yeniden yüklemeler sayılmaz. Devam etmek için ilgili uygulamanın sekmesinde Korumayı temizle seçeneğine dokunun.</string>
     <string name="guard_reset">Korumayı temizle</string>
     <string name="github">GitHub kaynak kodu</string>
     <string name="language">Dil</string>
     <string name="system_language">Sistem dili</string>
-    <string name="sesame_title">Sesame</string>
     <string name="ugreen_title">UgreenConnect</string>
     <string name="ugreen_preview_name">Cihazlar</string>
     <string name="ugreen_preview_detail">Bağlantı ve bağlantı noktası çıkışı</string>

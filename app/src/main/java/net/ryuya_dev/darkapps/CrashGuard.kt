@@ -25,8 +25,6 @@ internal object CrashGuardPolicy {
             "HostAppearance",
             "UgreenAppearance",
             "PovoAppearance",
-            "SesameAppearance",
-            "SesameWebAppearance",
             "NativeAppearance",
             "DexSymbols",
         )

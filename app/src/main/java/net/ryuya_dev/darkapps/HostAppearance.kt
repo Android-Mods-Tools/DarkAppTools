@@ -11,11 +11,9 @@ import android.view.ViewTreeObserver
 import android.view.ViewTreeObserver.OnGlobalLayoutListener
 import android.view.Window
 import android.view.WindowInsetsController
-import android.webkit.WebView
 import dev.ryuya.xposedkit.snapshotKeys
 import dev.ryuya.xposedkit.snapshotPairs
 import net.ryuya_dev.darkapps.compat.DexSymbols
-import net.ryuya_dev.darkapps.compat.SesameBindings
 import net.ryuya_dev.darkapps.compat.compatibleName
 import java.lang.ref.WeakReference
 import java.util.WeakHashMap
@@ -78,35 +76,27 @@ internal class HostAppearance(
     private val guard: CrashGuard,
     private val active: () -> Boolean,
     private val post: (() -> Unit) -> Unit,
-    private val clearWebStyles: () -> Unit,
     private val releaseDrawing: () -> Unit,
-    observeSesameWebView: (WebView) -> Unit,
 ) {
     @JvmField val context: Context
     @JvmField val app: SupportedApp
     @JvmField val icons: NeutralIcons = NeutralIcons()
     @JvmField val nativeViews: NativeAppearance
-    @JvmField val artwork: DeviceArtwork
+    @JvmField val artwork = if (app == SupportedApp.POVO) DeviceArtwork() else null
     internal val ugreen = if (app == SupportedApp.UGREEN) UgreenAppearance(::dark) else null
     private class Watch(val tree: WeakReference<ViewTreeObserver>, val listener: OnGlobalLayoutListener)
     private val watched = WeakHashMap<View, Watch>()
     @Volatile private var darkEnabled: Boolean = false
     private var failures: Int = 0
-    private var version: String? = null
-    private var webAppearance = false
-    private var sesameWebEdgeBackground = false
+    private val version = packageInfo.versionName
     private var stopped = false
 
     init {
         this.app = app
         if (app == SupportedApp.POVO) icons.foreground(DarkPalette.ICON)
         nativeViews = NativeAppearance(icons, app, ugreen?.let { it::styleCard }) { view ->
-            if (dark()) {
-                if (webAppearance) observeSesameWebView(view)
-                ugreen?.feedbackAttached(view)
-            }
+            if (dark()) ugreen?.feedbackAttached(view)
         }
-        artwork = DeviceArtwork(app)
         this.context =
             if (context.getApplicationContext() != null) context.getApplicationContext()
             else context
@@ -114,14 +104,6 @@ internal class HostAppearance(
     }
 
     private fun initializeAppearance(context: Context, app: SupportedApp, enabled: Boolean, requestedDark: Boolean) {
-        version = packageInfo.versionName
-        webAppearance = app.usesWebAppearance(packageInfo.longVersionCode, version) ||
-            (app == SupportedApp.SESAME && DexSymbols.provenClass(context.classLoader, SesameBindings.WEB_CLIENT))
-        // DexKit で AppAppearance が検出された版または v956 以降の Sesame で WebView 背景色を同期する。
-        sesameWebEdgeBackground = app == SupportedApp.SESAME && (
-            DexSymbols.provenClass(context.classLoader, SesameBindings.APPEARANCE_STATE) ||
-                packageInfo.longVersionCode >= 956L
-        )
         if (!guard.allowed()) {
             stopped = true
             report("blocked")
@@ -153,9 +135,7 @@ internal class HostAppearance(
             stop("unsupported")
             return
         }
-        activity.getWindow().setBackgroundDrawable(ColorDrawable(
-            if (sesameWebEdgeBackground) SesameAppearance.WEB_PAGE_BACKGROUND else DarkPalette.BACKGROUND
-        ))
+        activity.window.setBackgroundDrawable(ColorDrawable(DarkPalette.BACKGROUND))
     }
 
     private fun applyTheme(themed: Context): Boolean = try {
@@ -165,11 +145,6 @@ internal class HostAppearance(
     }
 
     private fun applyAvailableTheme(themed: Context): Boolean {
-        if (webAppearance) {
-            // WebView はページの初期化時にテーマの isLightTheme 属性を参照する。
-            themed.theme.applyStyle(android.R.style.Theme_Material_NoActionBar, true)
-            return true
-        }
         val theme =
             themed
                 .getResources()
@@ -180,15 +155,8 @@ internal class HostAppearance(
         return true
     }
 
-    fun prepareWebNavigation(view: WebView) {
-        if (webAppearance && dark()) {
-            if (applyTheme(view.context)) style(view) else stop("unsupported")
-        }
-    }
-
     fun activityCreated(activity: Activity) {
         if (stopped) return
-        if (app == SupportedApp.SESAME) syncSesameSplashTheme(activity)
         if (ugreen != null &&
             activity.javaClass.compatibleName() == "com.ugreen.iot.connect.ui.SplashActivity"
         ) {
@@ -204,35 +172,9 @@ internal class HostAppearance(
         window(activity.window)
     }
 
-    private fun syncSesameSplashTheme(activity: Activity) {
-        val prefs = activity.getSharedPreferences("net.ryuya_dev.darkapps.splash", Context.MODE_PRIVATE)
-        val overridden = prefs.getBoolean("overridden", false)
-        val useDarkSplash = dark()
-        if (useDarkSplash == overridden) return
-        val theme = if (useDarkSplash) activity.resources.getIdentifier("SplashDark", "style", app.packageName)
-            else if (activity.getSharedPreferences("appearance", Context.MODE_PRIVATE)
-                    .getBoolean("dark", false))
-                activity.resources.getIdentifier("SplashDark", "style", app.packageName)
-            else 0
-        if (useDarkSplash && theme == 0) return
-        try {
-            // Android は次回のコールドスタート前に、ここで保存した起動テーマを読み込む。
-            activity.splashScreen.setSplashScreenTheme(theme)
-            prefs.edit().putBoolean("overridden", useDarkSplash).apply()
-        } catch (_: RuntimeException) {
-            // OS がテーマの上書きを拒否してもアプリの起動を続ける。
-        }
-    }
-
     fun window(window: Window?) {
         if (!dark() || window == null) return
-        if (app == SupportedApp.SESAME)
-            window.setBackgroundDrawable(ColorDrawable(
-                if (sesameWebEdgeBackground) SesameAppearance.WEB_PAGE_BACKGROUND else DarkPalette.BACKGROUND
-            ))
-        window.setStatusBarColor(
-            if (sesameWebEdgeBackground) SesameAppearance.WEB_PAGE_BACKGROUND else DarkPalette.BACKGROUND
-        )
+        window.setStatusBarColor(DarkPalette.BACKGROUND)
         window.setNavigationBarColor(DarkPalette.BACKGROUND)
         window.setStatusBarContrastEnforced(false)
         window.setNavigationBarContrastEnforced(false)
@@ -275,7 +217,6 @@ internal class HostAppearance(
     internal fun retire() {
         darkEnabled = false
         stopped = true
-        protectHost { clearWebStyles() }
         protectHost { ugreen?.removeFeedbackStyles() }
         for ((root, watch) in watched.snapshotPairs()) protectHost { detach(root, watch) }
         watched.clear()

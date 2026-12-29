@@ -9,7 +9,6 @@ import net.ryuya_dev.darkapps.ConfigurationAccess
 import net.ryuya_dev.darkapps.BackgroundExecutors
 import net.ryuya_dev.darkapps.BuildConfig
 import net.ryuya_dev.darkapps.SupportedApp
-import org.json.JSONObject
 
 /**
  * モジュール固定の対象アプリに対して DexKit 解析とキャッシュ提供を行う ContentProvider。
@@ -21,14 +20,6 @@ class DexKitProvider : ContentProvider() {
     private val discoveryStarts = java.util.concurrent.atomic.AtomicInteger()
 
     override fun onCreate(): Boolean = true
-
-    private fun catalog(): JSONObject =
-        DexKitProvider::class
-            .java
-            .classLoader!!
-            .getResourceAsStream("oneui-dexkit-profiles.json")!!
-            .bufferedReader()
-            .use { JSONObject(it.readText()) }
 
     private fun identity(pkg: String): Pair<String, List<File>>? =
         try {
@@ -42,7 +33,6 @@ class DexKitProvider : ContentProvider() {
                 buildIdentityKey(
                     schema = DexKitConfig.SCHEMA,
                     moduleVersion = moduleVersion,
-                    profileHash = DexKitConfig.PROFILE_HASH,
                     sdkInt = Build.VERSION.SDK_INT,
                     fingerprint = Build.FINGERPRINT,
                     packageName = pkg,
@@ -73,7 +63,6 @@ class DexKitProvider : ContentProvider() {
                         when (SupportedApp.find(pkg)) {
                             SupportedApp.POVO -> PovoBindings.explore(files)
                             SupportedApp.UGREEN -> UgreenBindings.explore(files)
-                            SupportedApp.SESAME -> exploreSesame(pkg, files)
                             null -> error("Missing supported host")
                         }
                     }
@@ -113,23 +102,6 @@ class DexKitProvider : ContentProvider() {
             }
         }
     }
-
-    private fun exploreSesame(pkg: String, files: List<File>): Map<String, String?> =
-        DexKitNative.withBridge(files) { bridge ->
-            SesameBindings.exploreWeb(bridge)?.let { return@withBridge it }
-            val profiles = catalog().getJSONArray("profiles")
-            val candidates = (0 until profiles.length()).map(profiles::getJSONObject)
-                .filter { it.getString("package") == pkg && it.getInt("sdk") <= Build.VERSION.SDK_INT }
-            val sdk = candidates.maxOf { it.getInt("sdk") }
-            val output = linkedMapOf<String, String?>()
-            for (profile in candidates.filter { it.getInt("sdk") == sdk }) {
-                for ((key, value) in DexKitEngine.explore(bridge, files, profile)) {
-                    if (!output.containsKey(key)) output[key] = value
-                    else if (output[key] != value) output[key] = null
-                }
-            }
-            output
-        }
 
     override fun call(method: String, arg: String?, extras: Bundle?): Bundle {
         val uid = Binder.getCallingUid()
@@ -274,7 +246,6 @@ class DexKitProvider : ContentProvider() {
         internal fun buildIdentityKey(
             schema: Int,
             moduleVersion: Long,
-            profileHash: String,
             sdkInt: Int,
             fingerprint: String,
             packageName: String,
@@ -285,7 +256,6 @@ class DexKitProvider : ContentProvider() {
             buildList {
                     add(schema.toString())
                     add(moduleVersion.toString())
-                    add(profileHash)
                     add(sdkInt.toString())
                     add(fingerprint)
                     add(packageName)

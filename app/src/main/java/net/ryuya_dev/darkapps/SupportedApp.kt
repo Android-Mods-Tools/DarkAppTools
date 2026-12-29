@@ -15,14 +15,6 @@ enum class SupportedApp(
     activityPrefix: String,
     title: Int,
 ) {
-    SESAME(
-        "co.candyhouse.sesame2",
-        "sesame",
-        906,
-        "3.0.266",
-        "co.candyhouse.app.",
-        R.string.sesame_title,
-    ),
     POVO("com.kddi.kdla.jp", "povo", 864, "1.71.0-JP", "com.circles.", R.string.povo_title),
     UGREEN(
         "com.ugreen.aiot.connect",
@@ -49,13 +41,8 @@ enum class SupportedApp(
         this.title = title
     }
 
-    fun accepts(versionCode: Long, versionName: String?): Boolean {
-        return (code == versionCode && version == versionName) ||
-            usesWebAppearance(versionCode, versionName)
-    }
-
-    fun usesWebAppearance(versionCode: Long, versionName: String?): Boolean =
-        this == SESAME && versionCode in setOf(951L, 956L, 978L) && versionName == "3.0.266"
+    fun accepts(versionCode: Long, versionName: String?): Boolean =
+        code == versionCode && version == versionName
 
     fun uri(): Uri? {
         return ConfigProvider.URI!!.buildUpon().appendPath(key).build()
@@ -75,7 +62,6 @@ enum class SupportedApp(
 
         @JvmStatic
         fun fromUri(uri: Uri?): SupportedApp? {
-            if (ConfigProvider.URI == uri) return SupportedApp.SESAME
             for (app in SupportedApp.entries) if (app.uri() == uri) return app
             throw IllegalArgumentException("Unknown configuration URI")
         }

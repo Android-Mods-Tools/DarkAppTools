@@ -31,7 +31,7 @@ class SigningTest(unittest.TestCase):
                 archive.writestr(prefix + "module.prop", "minApiVersion=102\ntargetApiVersion=102")
                 archive.writestr(prefix + "java_init.list", "net.ryuya_dev.darkapps.HookEntry")
                 archive.writestr(prefix + "scope.list",
-                                 "co.candyhouse.sesame2 com.kddi.kdla.jp com.ugreen.aiot.connect")
+                                 "com.kddi.kdla.jp com.ugreen.aiot.connect")
                 archive.writestr("META-INF/MANIFEST.MF", "")
             with patch("package_release.run", side_effect=[badging, manifest] * 2):
                 validate(apk, tools)

@@ -25,9 +25,8 @@ class DexKitImprovementsTest {
     fun identityKeyIncludesPipeBetweenLastUpdateTimeAndApkPaths() {
         val key =
             DexKitProvider.buildIdentityKey(
-                schema = 5,
+                schema = DexKitConfig.SCHEMA,
                 moduleVersion = 64L,
-                profileHash = "hash",
                 sdkInt = 36,
                 fingerprint = "fp",
                 packageName = "com.example.host",
@@ -36,7 +35,7 @@ class DexKitImprovementsTest {
                 apkEntries = listOf("/data/app/base.apk:10:20", "/data/app/split.apk:30:40"),
             )
         assertEquals(
-            "5|64|hash|36|fp|com.example.host|100|1700000000|/data/app/base.apk:10:20|/data/app/split.apk:30:40",
+            "8|64|36|fp|com.example.host|100|1700000000|/data/app/base.apk:10:20|/data/app/split.apk:30:40",
             key,
         )
     }

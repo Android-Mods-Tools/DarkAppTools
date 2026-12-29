@@ -282,7 +282,6 @@ class MainActivity : AppCompatActivity() {
         val title =
             text(
                 when (app) {
-                    SupportedApp.SESAME -> R.string.preview_name
                     SupportedApp.POVO -> R.string.povo_preview_name
                     SupportedApp.UGREEN -> R.string.ugreen_preview_name
                 },
@@ -294,7 +293,6 @@ class MainActivity : AppCompatActivity() {
         val subtitle =
             text(
                 when (app) {
-                    SupportedApp.SESAME -> R.string.preview_detail
                     SupportedApp.POVO -> R.string.povo_preview_detail
                     SupportedApp.UGREEN -> R.string.ugreen_preview_detail
                 },
@@ -307,7 +305,6 @@ class MainActivity : AppCompatActivity() {
         val line = View(this)
         line.setBackgroundColor(
             when (app) {
-                SupportedApp.SESAME -> -0xd7514f
                 SupportedApp.POVO -> -0x1a00
                 SupportedApp.UGREEN -> 0xff49c98d.toInt()
             },

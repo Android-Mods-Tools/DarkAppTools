@@ -335,9 +335,6 @@ object DexSymbols {
         return data.isNotEmpty() && data.values.all { it != null }
     }
 
-    fun provenClass(loader: ClassLoader?, name: String): Boolean =
-        prepared && group(loader)?.bindings?.get("C:$name") != null
-
     fun provenBinding(loader: ClassLoader?, key: String): String? =
         if (prepared) group(loader)?.bindings?.get(key) else null
 

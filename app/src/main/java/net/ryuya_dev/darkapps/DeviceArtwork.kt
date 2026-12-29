@@ -10,11 +10,8 @@ import android.util.LruCache
 import kotlin.jvm.JvmRecord
 import kotlin.jvm.Synchronized
 
-/* 確認済みの同梱画像だけを暗くし、利用者の写真や QR コードは変更しない。 */
-class DeviceArtwork(app: SupportedApp?) {
-    private val names: MutableSet<String?>
-    private val povo: Boolean
-
+/* povo の同梱アイコンだけを調整し、写真や QR コードは変更しない。 */
+class DeviceArtwork {
     @JvmRecord
     private data class Key(val resource: Int, val width: Int, val height: Int, val density: Int) {
         override fun toString(): String =
@@ -25,20 +22,11 @@ class DeviceArtwork(app: SupportedApp?) {
         override fun sizeOf(key: Key, value: Bitmap) = value.allocationByteCount
     }
 
-    init {
-        povo = app == SupportedApp.POVO
-        names = when (app) {
-            SupportedApp.POVO -> POVO_NAMES!!
-            SupportedApp.SESAME -> SESAME_NAMES!!
-            else -> mutableSetOf()
-        }
-    }
-
     @Synchronized
     fun map(resources: Resources, id: Int, drawable: Drawable?): Drawable? {
-        if (names.isEmpty() || drawable !is BitmapDrawable || (id ushr 24) == 0 || (id ushr 24) == 0xff) return drawable
+        if (drawable !is BitmapDrawable || (id ushr 24) == 0 || (id ushr 24) == 0xff) return drawable
         try {
-            if (!names.contains(resources.getResourceEntryName(id))) return drawable
+            if (resources.getResourceEntryName(id) !in POVO_NAMES) return drawable
         } catch (missing: NotFoundException) {
             return drawable
         }
@@ -62,16 +50,7 @@ class DeviceArtwork(app: SupportedApp?) {
                 readable.getWidth(),
                 readable.getHeight(),
             )
-            for (i in pixels.indices) {
-                val pixelColor: Int = pixels[i]
-                var mapped = DarkPalette.artwork(pixelColor)
-                if (povo && DarkPalette.neutral(pixelColor) && (pixelColor ushr 24) != 0)
-                    mapped =
-                        ((pixelColor and -0x1000000) or
-                            ((if ((pixelColor and 255) >= 245) DarkPalette.CARD
-                            else DarkPalette.ICON) and 0x00ffffff))
-                pixels[i] = mapped
-            }
+            for (i in pixels.indices) pixels[i] = DarkPalette.artwork(pixels[i])
             result =
                 Bitmap.createBitmap(
                     pixels,
@@ -87,26 +66,8 @@ class DeviceArtwork(app: SupportedApp?) {
     }
 
     companion object {
-        private val SESAME_NAMES: MutableSet<String?>? =
-            java.util.Set.of<String?>(
-                "icon_lock",
-                "icon_unlock",
-                "icon_receiveblee",
-                "icon_waitgatt",
-                "icon_logining",
-                "icon_nosignal",
-                "icon_nosetting",
-                "icon_opensensor",
-                "swtich_no_ble",
-                "swtich_receive_ble",
-                "swtich_waitgatt",
-                "swtich_logining",
-                "swtich_locked",
-                "swtich_unlocked",
-            )
-
-        private val POVO_NAMES: MutableSet<String?>? =
-            java.util.Set.of<String?>(
+        private val POVO_NAMES =
+            setOf(
                 "ic_menu_home",
                 "ic_menu_shop",
                 "ic_menu_faq",

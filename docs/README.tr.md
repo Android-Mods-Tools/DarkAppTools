@@ -1,8 +1,8 @@
-# Dark App Tools
+# Dark App Tools v0.4.64
 
 [日本語](../README.md) · [English](../README.en.md) · [한국어](README.ko.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [Русский](README.ru.md) · [Português (Brasil)](README.pt-BR.md) · [Bahasa Indonesia](README.id.md) · Türkçe · [Español](README.es.md)
 
-Dark App Tools, Sesame, povo ve UgreenConnect uygulamalarına koyu mod ekleyen resmî olmayan bir Xposed modülüdür. Her uygulama için görünüm değişikliklerini ayrı ayrı açıp kapatabilir; **Cihaz temasını izle**, **Her zaman koyu** veya **Özgün açık görünüm** temalarından birini seçebilirsiniz.
+Dark App Tools, povo ve UgreenConnect uygulamalarına koyu mod ekleyen resmî olmayan bir Xposed modülüdür. Her uygulama için görünüm değişikliklerini ayrı ayrı açıp kapatabilir ve **Cihaz temasını izle**, **Her zaman koyu** veya **Özgün açık görünüm** temalarından birini seçebilirsiniz.
 
 **Gereksinimler:** Android 15 (API 35) veya üzeri, 64 bit ARM (`arm64-v8a`) cihaz ve Vector ya da NPatch gibi Xposed API 102 destekli bir çerçeve. Başka bir Android Mods Tools uygulamasını yüklemeniz gerekmez.
 
@@ -12,7 +12,7 @@ Dark App Tools, Sesame, povo ve UgreenConnect uygulamalarına koyu mod ekleyen r
 
 ### Vector ile kullanım
 
-1. Vector içinde Dark App Tools modülünü etkinleştirin ve temasını değiştirmek istediğiniz uygulamaları kapsama (scope) ekleyin.
+1. Vector’da Dark App Tools modülünü etkinleştirin ve modül kapsamına povo, UgreenConnect veya her ikisini ekleyin.
 2. Dark App Tools içinde hedef uygulamanın sekmesini açın, görünüm değişikliklerini etkinleştirin ve bir tema seçin.
 3. **Hedef uygulama bilgileri** seçeneğine dokunun, hedef uygulamayı durmaya zorlayın ve yeniden açın. Cihazı veya SystemUI’ı yeniden başlatmanız gerekmez.
 
@@ -28,21 +28,20 @@ Normal bir güncellemeden sonra modülü yeniden etkinleştirmeniz gerekmez. Hed
 2. NPatch’in Yerel (Local) modunda hedef uygulamayı yamalayın ve Dark App Tools’u modül kapsamına ekleyin. Bütünleşik (Integrated) modda aynı sürümdeki Dark App Tools’u gömün.
 3. Yamalanmış uygulamayı yükleyin, Dark App Tools içinde bir tema seçin ve hedef uygulamayı yeniden açın.
 
-Yerel modda Sesame 3.0.266 ve povo 1.72.0-JP’nin ilk açılış ekranları doğrulanmıştır. UgreenConnect 1.6.0.6’nın Google Play sürümü Bütünleşik modda modülü yükleyebilmiş, ancak emülatörde uygulamanın kendi lisans kontrolünde durmuştur.
+Yerel modda povo 1.72.0-JP’nin ilk açılış ekranı doğrulanmıştır. UgreenConnect 1.6.0.6’nın Google Play sürümü Bütünleşik modda modülü yükleyebilmiş, ancak emülatörde uygulamanın kendi lisans kontrolünde durmuştur.
 
 ## Desteklenen uygulamalar ve görünüm değişiklikleri
 
-Modül; arka planları, metinleri, tek renkli simgeleri ve doğrulanmış yerleşik arayüz simgelerini koyu moda uyarlar. Sesame’nin kırmızı ve camgöbeği cihaz durumu renkleri ile povo’nun sarı vurguları gibi anlam taşıyan renkleri korur.
+Modül arka planları, metinleri, tek renkli simgeleri ve doğrulanmış yerleşik arayüz simgelerini koyu moda uyarlar. povo’nun sarı vurgularını ve UgreenConnect’teki cihaz durumu göstergelerinin renklerini korur.
 
 | Uygulama | Doğrulanan sürümler | Başlıca uyarlamalar |
 | --- | --- | --- |
-| Sesame | 3.0.266 (versionCode 906, 951, 956, 978) | Arama alanı, üst ve alt sistem çubukları, açılış ekranı. WebView’da durum çubuğu ve uçtan uca pencere arka planı sayfa arka planıyla eşleştirilir. |
 | povo | 1.71.0-JP, 1.72.0-JP | Opak profil arka planı sayesinde öğeler, beyaz oklar ile adres ve ödeme düzenleme simgeleri daha okunaklı olur. Bildirim listesinde kaydırma sırasında yeni beliren satırlar görüntülenmeden önce yeniden renklendirilir. |
 | UgreenConnect | 1.6.0.6 (69), 1.7.0.9 (78) | Cihaz listesi, şarj cihazı bağlantı noktası çıkışı, Sayfam (My Page) ve buradan açılan dil, izin yönetimi, gizlilik, geri bildirim ve uygulama bilgileri ekranları. |
 
-Fiziksel bir Android 17 cihazında yapılan testler; Sesame ve povo 1.71.0-JP ana ekranlarını, povo’nun ek paket (topping) listesi ve profilini, bildirim listesinde kaydırmayı ve devre dışı bırakıldığında özgün renklerin geri gelmesini kapsadı. Aynı cihazda UgreenConnect 1.6.0.6’nın cihaz listesi, Sayfam ve şarj cihazı bağlantı noktası çıkışı ekranları da doğrulandı. povo 1.72.0-JP’nin çizim kodu orijinal APK ile karşılaştırılarak kontrol edildi.
+Fiziksel bir Android 17 cihazında yapılan testler povo 1.71.0-JP ana ekranını, povo’nun ek paket (topping) listesi ve profilini, bildirim listesinde kaydırmayı ve devre dışı bırakıldığında özgün renklerin geri gelmesini kapsadı. Aynı cihazda UgreenConnect 1.6.0.6’nın cihaz listesi, Sayfam ve şarj cihazı bağlantı noktası çıkışı ekranları da doğrulandı. povo 1.72.0-JP’nin çizim kodu orijinal APK ile karşılaştırılarak kontrol edildi.
 
-**Sesame ve UgreenConnect açılış ekranları**, uygulamalar başlamadan önce Android tarafından çizilir. Tema değişikliğinden sonra yeni açılış ekranı renklerinin bir sonraki başlatmada görünmesi için uygulamayı bir kez açın. UgreenConnect’i Vector kapsamından çıkarmadan önce görünüm değişikliklerini kapatıp uygulamayı bir kez açarsanız açılış ekranı da özgün renklerine döner.
+Android, **UgreenConnect açılış ekranını** uygulama başlamadan önce çizer. Tema değişikliğinden sonra yeni açılış ekranı renklerinin bir sonraki başlatmada görünmesi için uygulamayı bir kez açın. UgreenConnect’i Vector kapsamından çıkarmadan önce görünüm değişikliklerini kapatıp uygulamayı bir kez açarsanız açılış ekranı da özgün renklerine döner.
 
 ## Ayarlar ekranı ve lisanslar
 
@@ -67,7 +66,7 @@ Görüntüleme dilini hem uygulama içi dil seçiciden (sistem dili + tüm 10 di
 **Bir hedef uygulamayı güncelledikten sonra**, hazırlığın tamamlanması için Dark App Tools’u bir kez açın ve ardından hedef uygulamayı yeniden açın. İlgili uygulamanın sekmesinde **Modül durumu** bölümünü kontrol edebilirsiniz.
 
 - **Uyumluluk kontrolleri**, temel APK ve bölünmüş APK’lardaki (Split APK) çizim kodunu incelemek için DexKit kullanır. Dark App Tools, sonuçları her hedef uygulama için kendi depolamasında ayrı ayrı önbelleğe alır ve yapılandırma değişmediği sürece yeniden kullanır.
-- **Hedef uygulamaların yeni sürümlerinde**, ekran yapısı eşleştiği sürece Sesame’nin WebView’ı ve UgreenConnect’in Sayfam ekranı gibi bölümlerin renkleri ayarlanmaya devam eder. UgreenConnect güncelleme sonrasında ayarlara yeniden bağlanır ve seçilen renkleri standart ekranlara uygular. Sabit bir üst Android sürüm sınırı yoktur; ancak hedefi benzersiz şekilde belirlenemeyen özellikler otomatik olarak durdurulur. Her işletim sistemi veya uygulama güncellemesiyle uyumluluk garanti edilmez.
+- **Hedef uygulamaların yeni sürümlerinde**, ekran yapısı eşleştiği sürece UgreenConnect’in Sayfam ekranı gibi bölümlerin renkleri ayarlanmaya devam eder. UgreenConnect güncelleme sonrasında ayarlara yeniden bağlanır ve seçilen renkleri standart ekranlara uygular. Sabit bir üst Android sürüm sınırı yoktur ancak hedefi benzersiz şekilde belirlenemeyen özellikler otomatik olarak durdurulur. Her işletim sistemi veya uygulama güncellemesiyle uyumluluk garanti edilmez.
 
 ### Çökme koruması (CrashGuard)
 
@@ -76,21 +75,21 @@ Aynı uygulamada **iki dakika içinde doğrulanan üç çökme** gerçekleşirse
 - **Korumayı elle kaldırmak** için etkilenen uygulamanın sekmesinde **Korumayı temizle** seçeneğine dokunun ve uygulamayı yeniden açın.
 - Modülün veya hedef uygulamanın sürümü değiştiğinde ya da bir işletim sistemi güncellemesi `Build.FINGERPRINT` değerini değiştirdiğinde koruma **otomatik olarak temizlenir**.
 
-## 0.2.x veya eski Sesame UI Tools sürümünden geçiş
+## Ayarları 0.2.x sürümünden aktarma
 
 0.3.0 ve sonraki sürümler `net.ryuya_dev.darkapps` paket adını kullanır. Android bu sürümü 0.2.x’e kadar kullanılan `dev.ryuya.sesameui` paketinden ayrı bir uygulama olarak yükler; bu nedenle ayarlarınızı aktarmanız gerekir.
 
 1. Eski sürümü kaldırmadan yeni imzalı sürüm APK’sını yükleyin.
-2. Sesame ve povo için etkinleştirme durumunu ve temayı, ayrıca Dark App Tools dil ayarını elle aktarın. Root ve ADB erişiminiz varsa ayarları yedeklemek, aktarmak ve doğrulamak için [geçiş kılavuzundaki (Japonca)](migration.md) yardımcı aracı da kullanabilirsiniz.
+2. povo için etkinleştirme durumunu ve temayı, ayrıca Dark App Tools dil ayarını elle aktarın. Root ve ADB erişiminiz varsa ayarları yedeklemek, aktarmak ve doğrulamak için [geçiş kılavuzundaki (Japonca)](migration.md) yardımcı aracı da kullanabilirsiniz.
 3. Vector içinde eski modülü devre dışı bırakın ve yeni Dark App Tools modülünü etkinleştirin.
-4. Sesame ve povo uygulamalarını durmaya zorlayıp yeniden açın; görünümlerini ve **Modül durumu** bilgisini kontrol edin.
-5. Yeni sürümün düzgün çalıştığını doğruladıktan sonra yalnızca eski modülü kaldırın. Özgün Sesame ve povo uygulamaları hâlâ gereklidir.
+4. povo’yu zorla durdurup yeniden açın. Görünümü ve **Modül durumu** bilgisini kontrol edin. UgreenConnect kullanıyorsanız temasını yeni modülde seçin.
+5. Yeni sürümün düzgün çalıştığını doğruladıktan sonra yalnızca eski modülü kaldırın.
 
 ## Sınırlamalar ve gizlilik
 
 Modül her ekranı veya özel çizim uygulamasını kapsamaz. Fotoğrafları, videoları, reklam afişlerini veya QR kodlarını ayrım gözetmeksizin ters çevirme özelliği yoktur. Fotoğraflarda ve web içeriklerinde açık renkli alanlar kalabilir. Web renkleri Android System WebView’a ve sayfanın kendi desteğine de bağlıdır. Harici tarayıcılar ve diğer uygulamalar modül kapsamı dışındadır.
 
-Ayarlar uygulamasının ağ izni yoktur; kullanım verisi göndermez ve reklam içermez. Ayarlar, uyumluluk sonuçları ve çökme koruması durumu cihaz içinde saklanır. Modül; cihaz kontrolleri, satın almalar veya sözleşme değişiklikleri eklemez ya da bunları değiştirmez. CANDY HOUSE veya KDDI ile bağlantısı olmayan resmî olmayan bir projedir.
+Ayarlar uygulamasının ağ izni yoktur; kullanım verisi göndermez ve reklam içermez. Ayarlar, uyumluluk sonuçları ve çökme koruması durumu cihaz içinde saklanır. Modül; cihaz kontrolleri, satın almalar veya sözleşme değişiklikleri eklemez ya da bunları değiştirmez. KDDI veya UGREEN ile bağlantısı olmayan resmî olmayan bir projedir.
 
 ## Sürüm dosyaları ve derleme özellikleri
 

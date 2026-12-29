@@ -1,18 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="legal_title">오픈소스 라이선스</string>
-    <string name="legal_catalog_hint">세부 정보를 보려면 항목을 선택하세요</string>
     <string name="legal_search">라이브러리 검색</string>
     <string name="legal_back">뒤로</string>
     <string name="legal_license_text">라이선스 전문</string>
     <string name="legal_notices">저작권 및 고지</string>
     <string name="legal_no_results">일치하는 라이브러리가 없습니다</string>
     <string name="legal_load_error">이 라이선스를 열 수 없습니다.</string>
-    <string name="legal_reference_only">API 참조 전용 · APK에 미포함</string>
-    <string name="legal_distribution_notices">제3자 고지 사항</string>
     <string name="app_name">Dark App Tools</string>
     <string name="module_description">지원되는 앱에 다크 모드를 적용합니다. Vector 또는 NPatch(API 102)에서 동작합니다.</string>
-    <string name="display_tab">외관</string>
     <string name="about_tab">설정 / 정보</string>
     <string name="enabled">%1$s 외관 변경</string>
     <string name="enabled_note">이 앱의 배경, 텍스트 및 단색 인터페이스 아이콘을 조정합니다.</string>
@@ -22,8 +18,6 @@
     <string name="mode_light">원래 라이트 외관</string>
     <string name="restart_note">설정이나 시스템 테마를 변경한 뒤 앱 정보에서 대상 앱을 강제 종료하고 다시 여세요. 기기를 재부팅할 필요는 없습니다.</string>
     <string name="preview_title">색상 미리보기</string>
-    <string name="preview_name">기기 이름</string>
-    <string name="preview_detail">연결 상태</string>
     <string name="preview_note">외관 샘플입니다. 사진과 기기 상태를 나타내는 색상은 원래 색상을 유지합니다.</string>
     <string name="status_title">모듈 상태</string>
     <string name="status_waiting">모듈을 활성화한 뒤 대상 앱을 여세요.</string>
@@ -39,15 +33,14 @@
     <string name="setup_title">시작하기</string>
     <string name="setup_body">Vector 또는 NPatch에서 변경할 앱에 Dark App Tools를 활성화하세요. 대상 앱을 설치한 뒤 이 설정을 열고 각 대상 앱을 닫았다가 다시 열면 적용됩니다. NPatch는 root 없이 사용할 수 있습니다.</string>
     <string name="compatibility">호환성</string>
-    <string name="compatibility_body">Android 15 이상과 Vector 또는 NPatch 등 API 102 지원 프레임워크가 필요합니다. povo 1.71.0-JP 및 1.72.0-JP의 렌더링 계약을 검증했습니다. 호환되지 않는 렌더링을 사용하는 호스트 버전은 원래 외관을 유지합니다. 웹 콘텐츠는 Android System WebView와 해당 페이지의 지원 여부에 따라 달라집니다.</string>
-    <string name="privacy_body">외관 설정만 저장합니다. 이 모듈은 네트워크 권한이 없으며, 기기 제어·구매·계약 변경 기능을 추가하거나 기기 키 및 계약 데이터에 접근하지 않습니다. CANDY HOUSE 또는 KDDI와 무관한 비공식 앱입니다.</string>
+    <string name="compatibility_body">povo와 UgreenConnect를 지원합니다. Android 15 이상과 Vector 또는 NPatch 등 API 102를 지원하는 프레임워크가 필요합니다. 앱 업데이트 후 구조를 확인할 수 없는 화면은 원래 색상을 유지합니다.</string>
+    <string name="privacy_body">설정, 호환성 확인 결과, 충돌 보호 상태는 기기에만 저장됩니다. 설정 앱에는 네트워크 권한이 없습니다. 모듈은 화면 색상만 변경하며 기기 제어, 구매, 요금제 변경을 수행하지 않습니다. KDDI 및 UGREEN과 무관한 비공식 앱입니다.</string>
     <string name="guard_title">충돌 보호</string>
     <string name="guard_body">각 앱에서 2분 이내에 충돌이 3회 확인되면 해당 앱의 외관 변경을 개별적으로 중지합니다. 정상 종료와 수동 다시 불러오기는 횟수에 포함되지 않습니다. 재개하려면 해당 앱 탭에서 보호 해제를 누르세요.</string>
     <string name="guard_reset">보호 해제</string>
     <string name="github">GitHub에서 소스 보기</string>
     <string name="language">언어</string>
     <string name="system_language">시스템 언어</string>
-    <string name="sesame_title">Sesame</string>
     <string name="ugreen_title">UgreenConnect</string>
     <string name="ugreen_preview_name">기기</string>
     <string name="ugreen_preview_detail">연결 상태 및 포트 출력</string>

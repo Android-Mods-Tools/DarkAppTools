@@ -8,7 +8,7 @@
 | OneUIHomeTweaks | DexKit | ホーム、Home Up、SystemUI、Sound Assistant、壁紙設定、開発者設定。既存の呼び出し元探索も世代ごとに保存 |
 | GalaxyCaptureTools | DexKit | Samsungキャプチャ、SystemUI。system_serverのフックは既存のOS別契約を維持 |
 | GalaxyCameraTools | DexKit | カメラ、Camera Assistant、Expert RAW、SystemUI。Camera2の公開APIと既存の機種・OS契約は維持 |
-| DarkAppTools | DexKit | povo、セサミのアプリ内描画型。対応するアプリごとの設定を維持 |
+| DarkAppTools | DexKit | 対象アプリの描画型を照合し、アプリごとの設定を維持。[v0.4.64の対象](development.md#構成)はpovoとUgreenConnect |
 | galaxy-service-panel | DexKit | Service Mode Activity。無線・電話機能そのものの処理は変更しない |
 | HomePodBridge | DexKit | SystemUIの音量表示型・メンバー。音声・HAL・ルート接続は既存契約を維持 |
 | galaxy-reload | 既存契約を維持 | AndroidのActivityManager、Binder、ActivityThread。対象APKの難読化探索ではない |

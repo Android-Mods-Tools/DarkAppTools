@@ -68,7 +68,7 @@ def validate(apk, tools, *, signed=False):
             raise RuntimeError("Unexpected module entry")
         if (
             set(archive.read(prefix + "scope.list").decode().split())
-            != {"co.candyhouse.sesame2", "com.kddi.kdla.jp", "com.ugreen.aiot.connect"}
+            != {"com.kddi.kdla.jp", "com.ugreen.aiot.connect"}
         ):
             raise RuntimeError("Unexpected hook scope")
         if "assets/xposed_init" in names or any(

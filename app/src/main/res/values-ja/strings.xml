@@ -1,18 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="legal_title">オープンソースライセンス</string>
-    <string name="legal_catalog_hint">項目を選んで詳細を表示</string>
     <string name="legal_search">ライブラリを検索</string>
     <string name="legal_back">戻る</string>
     <string name="legal_license_text">ライセンス本文</string>
     <string name="legal_notices">帰属・通知</string>
     <string name="legal_no_results">一致するライブラリがありません</string>
     <string name="legal_load_error">ライセンスを開けませんでした。</string>
-    <string name="legal_reference_only">API参照のみ · APKへの同梱なし</string>
-    <string name="legal_distribution_notices">第三者ライブラリの通知</string>
     <string name="app_name">Dark App Tools</string>
     <string name="module_description">対応アプリにダークモードを追加します。VectorとNPatch（API 102）で使えます。</string>
-    <string name="display_tab">表示</string>
     <string name="about_tab">導入・情報</string>
     <string name="enabled">%1$sの表示を変更</string>
     <string name="enabled_note">このアプリの背景・文字・単色アイコンを調整します。</string>
@@ -22,8 +18,6 @@
     <string name="mode_light">元のライト表示</string>
     <string name="restart_note">設定や端末のテーマを変えた後は、対象アプリをアプリ情報から終了して開き直してください。端末の再起動は不要です。</string>
     <string name="preview_title">配色プレビュー</string>
-    <string name="preview_name">デバイス名</string>
-    <string name="preview_detail">接続状態</string>
     <string name="preview_note">配色の見本です。写真や機器の状態を表す色は元のまま表示します。</string>
     <string name="status_title">モジュールの状態</string>
     <string name="status_waiting">モジュールを有効にして対象アプリを開いてください。</string>
@@ -39,15 +33,14 @@
     <string name="setup_title">導入方法</string>
     <string name="setup_body">VectorまたはNPatchでDark App Toolsを対象アプリに有効にします。対象アプリを導入した後にこの設定を開き、対象アプリを開き直すと適用されます。NPatchではrootなしで使えます。</string>
     <string name="compatibility">対応環境</string>
-    <string name="compatibility_body">Android 15以降、VectorまたはNPatchなどAPI 102対応のフレームワークで使えます。povo 1.71.0-JPと1.72.0-JPの描画を確認しています。対象アプリの描画処理を確認できない場合は元の表示を使います。Web画面の配色はAndroid System WebViewとページ側の対応にも依存します。</string>
-    <string name="privacy_body">保存するのは表示設定だけです。通信権限はなく、機器の鍵情報・契約情報へのアクセスや機器操作・購入・契約の変更を追加しません。CANDY HOUSEやKDDIとは関係のない非公式アプリです。</string>
+    <string name="compatibility_body">povo と UgreenConnect に対応しています。Android 15 以降と、Vector や NPatch などの API 102 対応フレームワークが必要です。アプリの更新後、画面の構造を確認できない箇所は元の配色を維持します。</string>
+    <string name="privacy_body">設定・互換性の確認結果・クラッシュ保護の状態は端末内に保存します。設定アプリに通信権限はありません。変更するのは配色だけで、機器の操作や購入、契約の変更は行いません。KDDI・UGREEN とは関係のない非公式アプリです。</string>
     <string name="guard_title">クラッシュ保護</string>
     <string name="guard_body">各アプリで2分以内にクラッシュが3回確認された場合、そのアプリの表示変更を停止します。通常の終了や手動の再読み込みは数えません。再開するには、各アプリのタブで「保護を解除」を押してください。</string>
     <string name="guard_reset">保護を解除</string>
     <string name="github">GitHubでソースを見る</string>
     <string name="language">言語</string>
     <string name="system_language">端末の言語に従う</string>
-    <string name="sesame_title">セサミ</string>
     <string name="ugreen_title">UgreenConnect</string>
     <string name="ugreen_preview_name">デバイス</string>
     <string name="ugreen_preview_detail">接続状態・ポート出力</string>
