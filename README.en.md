@@ -36,7 +36,7 @@ The module adjusts backgrounds, text, monochrome icons, and verified bundled UI 
 
 | App | Verified versions | Main adjustments |
 | --- | --- | --- |
-| Sesame | 3.0.266 (versionCode 906, 951, 956) | Search field, top and bottom system bars, and launch screen. In WebView, the status bar and edge-to-edge window background match the page background. |
+| Sesame | 3.0.266 (versionCode 906, 951, 956, 978) | Search field, top and bottom system bars, and launch screen. In WebView, the status bar and edge-to-edge window background match the page background. |
 | povo | 1.71.0-JP, 1.72.0-JP | An opaque profile background makes individual items, white arrows, and address and payment edit icons easier to see. New notification rows are recolored before they appear as you scroll. |
 | UgreenConnect | 1.6.0.6 (69), 1.7.0.9 (78) | Device list, charger port output, My Page, and the language, permissions, privacy, feedback, and app information screens opened from My Page. |
 

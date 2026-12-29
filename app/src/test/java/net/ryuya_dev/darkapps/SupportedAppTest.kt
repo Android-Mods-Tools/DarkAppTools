@@ -1,5 +1,6 @@
 package net.ryuya_dev.darkapps
 
+import net.ryuya_dev.darkapps.compat.DexKitConfig
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -24,9 +25,14 @@ class SupportedAppTest {
         assertTrue(SupportedApp.SESAME.usesWebAppearance(951, "3.0.266"))
         assertTrue(SupportedApp.SESAME.accepts(956, "3.0.266"))
         assertTrue(SupportedApp.SESAME.usesWebAppearance(956, "3.0.266"))
+        assertTrue(SupportedApp.SESAME.accepts(978, "3.0.266"))
+        assertTrue(SupportedApp.SESAME.usesWebAppearance(978, "3.0.266"))
+        assertTrue(978L in DexKitConfig.KNOWN_VERSIONS.getValue(SupportedApp.SESAME.packageName))
         assertFalse(SupportedApp.SESAME.usesWebAppearance(906, "3.0.266"))
         assertFalse(SupportedApp.SESAME.accepts(952, "3.0.266"))
         assertFalse(SupportedApp.SESAME.accepts(951, "3.0.267"))
+        assertFalse(SupportedApp.SESAME.accepts(978, "3.0.267"))
+        assertFalse(SupportedApp.SESAME.usesWebAppearance(978, null))
         assertFalse(SupportedApp.POVO.usesWebAppearance(951, "3.0.266"))
     }
 

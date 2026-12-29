@@ -12,6 +12,13 @@ internal object SesameBindings {
     const val APPEARANCE_APPLY = "M:co.candyhouse.app.SesameActivity#appearance(appearance)"
     private const val WEB_VIEW = "android.webkit.WebView"
     private const val CLIENT = "android.webkit.WebViewClient"
+    private const val HOME_PATH = "/?appHome=1"
+
+    /** ホームの相対パスと完全な URL を受け付け、追加のクエリは & 区切りに限る。 */
+    internal fun isHomeUrlFragment(value: String): Boolean {
+        val path = value.removePrefix(SesameWebAppearance.ORIGIN)
+        return path == HOME_PATH || path.startsWith("$HOME_PATH&")
+    }
 
     /** 単一 APK を対象に Sesame WebView / 外観シンボルを探索する。 */
     fun exploreWeb(apk: File): Map<String, String>? = exploreWeb(listOf(apk))
@@ -21,11 +28,13 @@ internal object SesameBindings {
         DexKitNative.withBridge(apks) { exploreWeb(it) }
 
     fun exploreWeb(bridge: DexKitBridge): Map<String, String>? {
+        // バックグラウンド用の WebView も同じ URL を使うため、アプリのパッケージ内で一意に絞る。
         val home = bridge.findClass {
-            matcher {
-                usingStrings(listOf(SesameWebAppearance.ORIGIN, "/?appHome=1&fromType=app"))
-            }
-        }.singleOrNull { it.name.startsWith("co.candyhouse.app.") } ?: return null
+            matcher { usingStrings(listOf(SesameWebAppearance.ORIGIN)) }
+        }.singleOrNull { candidate ->
+            candidate.name.startsWith("co.candyhouse.app.") &&
+                candidate.methods.any { method -> method.usingStrings.any(::isHomeUrlFragment) }
+        } ?: return null
         val clients = home.methods.asSequence().filter { method ->
             val calls = method.invokes
             calls.any {

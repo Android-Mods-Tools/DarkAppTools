@@ -485,23 +485,15 @@ class HookEntry : XposedModule() {
     private fun installSesameAppearanceBinding(host: HostAppearance, intercept: (Executable, Hooker) -> Unit) {
         try {
             val loader = host.context.classLoader
-            val state = if (DexSymbols.provenClass(loader, SesameBindings.APPEARANCE_STATE)) {
-                DexSymbols.findClass(SesameBindings.APPEARANCE_STATE, loader)
+            val (stateName, methodName) = if (DexSymbols.provenClass(loader, SesameBindings.APPEARANCE_STATE)) {
+                val method = DexSymbols.provenBinding(loader, SesameBindings.APPEARANCE_APPLY) ?: return
+                SesameBindings.APPEARANCE_STATE to method
             } else {
-                // DexKit で外観クラスを特定できない場合、インストール済み APK で確認した
-                // バージョンと完全に一致するときだけクラス名を直接指定する。
                 val info = host.packageInfo
-                if (info.longVersionCode != 956L || info.versionName != "3.0.266") return
-                // JADX は無名パッケージを「defpackage」と表示するが、v956 の実際の型記述子は「Lg8;」。
-                DexSymbols.findClass("g8", loader)
+                reviewedSesameAppearanceBinding(info.longVersionCode, info.versionName) ?: return
             }
+            val state = DexSymbols.findClass(stateName, loader)
             val activity = DexSymbols.findClass("co.candyhouse.app.SesameActivity", loader)
-            val methodName = DexSymbols.provenBinding(loader, SesameBindings.APPEARANCE_APPLY)
-                ?: run {
-                    val info = host.packageInfo
-                    if (info.longVersionCode == 956L && info.versionName == "3.0.266") "d"
-                    else return
-                }
             val setters = activity.declaredMethods.filter { method ->
                 method.name == methodName && method.parameterTypes.contentEquals(arrayOf(state)) &&
                     method.returnType == Void.TYPE && Modifier.isPublic(method.modifiers) &&
@@ -511,16 +503,12 @@ class HookEntry : XposedModule() {
                 log(5, "DarkAppTools", "Sesame appearance method signature changed")
                 return
             }
-            val (constructor, darkField, coverField) = resolveSesameStateContract(state) ?: return
+            val contract = resolveSesameStateContract(state) ?: return
             intercept(setters.single(), Hooker { chain ->
                 val original = chain.getArg(0)
                 val current = appearance
-                val result = if (current?.dark() == true && original != null && !darkField.getBoolean(original)) {
-                    val cover = coverField.get(original)
-                    val adapted = constructor.newInstance(
-                        true, SesameAppearance.WEB_PAGE_BACKGROUND,
-                        SesameAppearance.WEB_PAGE_BACKGROUND, cover,
-                    )
+                val adapted = if (current?.dark() == true && original != null) contract.darkState(original) else null
+                val result = if (adapted != null && adapted !== original) {
                     chain.proceed(arrayOf(adapted))
                 } else chain.proceed()
                 if (current?.dark() == true)
@@ -533,11 +521,7 @@ class HookEntry : XposedModule() {
                 ?.takeIf { activity.isInstance(it) }?.let { shown ->
                     val prefs = shown.getSharedPreferences("appearance", 0)
                     val cover = if (prefs.contains("cover")) prefs.getInt("cover", 0) else null
-                    val adapted = constructor.newInstance(
-                        true, SesameAppearance.WEB_PAGE_BACKGROUND,
-                        SesameAppearance.WEB_PAGE_BACKGROUND, cover,
-                    )
-                    setters.single().invoke(shown, adapted)
+                    setters.single().invoke(shown, contract.darkState(savedCover = cover))
                 }
             log(4, "DarkAppTools", "Sesame appearance system-bar binding installed")
         } catch (unavailable: ReflectiveOperationException) {
@@ -660,11 +644,35 @@ class HookEntry : XposedModule() {
     }
 }
 
+/** DexKit の結果が届く前は、確認済みの版に限り無名パッケージの型名と適用メソッド名を使う。 */
+internal fun reviewedSesameAppearanceBinding(versionCode: Long, versionName: String?): Pair<String, String>? {
+    if (versionName != "3.0.266") return null
+    return when (versionCode) {
+        956L -> "g8" to "d"
+        978L -> "m1" to "h"
+        else -> null
+    }
+}
+
+internal fun adaptSesameCoverColor(cover: Any?): Any? =
+    if (cover is Int && DarkPalette.background(cover) != cover) SesameAppearance.WEB_PAGE_BACKGROUND
+    else cover
+
 internal data class SesameStateContract(
     val constructor: Constructor<*>,
     val darkField: Field,
     val coverField: Field,
-)
+) {
+    fun darkState(original: Any? = null, savedCover: Int? = null): Any {
+        val cover = if (original != null) coverField.get(original) else savedCover
+        val adaptedCover = adaptSesameCoverColor(cover)
+        // ダーク表示に切り替わった後も、ライト表示時の白いカバーだけが残る場合がある。
+        if (original != null && darkField.getBoolean(original) && adaptedCover == cover) return original
+        return constructor.newInstance(
+            true, SesameAppearance.WEB_PAGE_BACKGROUND, SesameAppearance.WEB_PAGE_BACKGROUND, adaptedCover,
+        )
+    }
+}
 
 /** 外観状態の型が一意に一致した場合だけ、非公開のコンストラクタとフィールドへのアクセスを許可する。 */
 internal fun resolveSesameStateContract(state: Class<*>): SesameStateContract? {

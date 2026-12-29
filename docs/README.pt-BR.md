@@ -36,7 +36,7 @@ O módulo ajusta fundos, textos, ícones monocromáticos e ícones de interface 
 
 | Aplicativo | Versões verificadas | Principais ajustes |
 | --- | --- | --- |
-| Sesame | 3.0.266 (versionCode 906, 951, 956) | Campo de pesquisa, barras do sistema superior e inferior e tela de inicialização. No WebView, a barra de status e o fundo da janela de ponta a ponta acompanham o fundo da página. |
+| Sesame | 3.0.266 (versionCode 906, 951, 956, 978) | Campo de pesquisa, barras do sistema superior e inferior e tela de inicialização. No WebView, a barra de status e o fundo da janela de ponta a ponta acompanham o fundo da página. |
 | povo | 1.71.0-JP, 1.72.0-JP | Um fundo opaco no perfil facilita a visualização dos itens, das setas brancas e dos ícones de edição de endereço e pagamento. Na lista de notificações, as novas linhas são recoloridas antes de aparecerem durante a rolagem. |
 | UgreenConnect | 1.6.0.6 (69), 1.7.0.9 (78) | Lista de dispositivos, saída das portas do carregador, Minha Página e as telas de idioma, gerenciamento de permissões, privacidade, feedback e informações do aplicativo abertas a partir dela. |
 

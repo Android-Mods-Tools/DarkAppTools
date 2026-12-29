@@ -5,6 +5,7 @@ import java.lang.reflect.Modifier
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -37,6 +38,47 @@ class HookEntryContractTest {
         assertFalse(eligible(isolated = true))
         assertFalse(eligible(isFirstPackage = false))
         assertFalse(eligible(processName = "system_server"))
+    }
+
+    @Test
+    fun sesameFallbackRequiresAnExactReviewedVersion() {
+        assertEquals("g8" to "d", reviewedSesameAppearanceBinding(956, "3.0.266"))
+        assertEquals("m1" to "h", reviewedSesameAppearanceBinding(978, "3.0.266"))
+        assertNull(reviewedSesameAppearanceBinding(951, "3.0.266"))
+        assertNull(reviewedSesameAppearanceBinding(979, "3.0.266"))
+        assertNull(reviewedSesameAppearanceBinding(978, "3.0.267"))
+        assertNull(reviewedSesameAppearanceBinding(978, null))
+    }
+
+    @Test
+    fun sesameCoverReplacesOnlyLightNeutralBackgrounds() {
+        val background = SesameAppearance.WEB_PAGE_BACKGROUND
+        assertEquals(background, adaptSesameCoverColor(-1))
+        assertEquals(background, adaptSesameCoverColor(0xffdddddd.toInt()))
+        assertEquals(background, adaptSesameCoverColor(0xffa0a0a0.toInt()))
+        for (color in listOf(0xff9f9f9f.toInt(), background, 0xff3399ff.toInt(), 0x00ffffff)) {
+            assertEquals(color, adaptSesameCoverColor(color))
+        }
+        assertNull(adaptSesameCoverColor(null))
+        assertEquals(-1L, adaptSesameCoverColor(-1L))
+    }
+
+    @Test
+    fun sesameDarkStateAdaptsBothLiveAndSavedCovers() {
+        val contract = checkNotNull(resolveSesameStateContract(PrivateSesameState::class.java))
+        val background = SesameAppearance.WEB_PAGE_BACKGROUND
+        val light = contract.constructor.newInstance(false, 1, 2, -1)
+        val darkWithWhiteCover = contract.constructor.newInstance(true, background, background, -1)
+        for (state in listOf(
+            contract.darkState(light),
+            contract.darkState(darkWithWhiteCover),
+            contract.darkState(savedCover = -1),
+        )) {
+            assertTrue(contract.darkField.getBoolean(state))
+            assertEquals(background, contract.coverField.get(state))
+            assertSame(state, contract.darkState(state))
+        }
+        assertNull(contract.coverField.get(contract.darkState(savedCover = null)))
     }
 
     @Test

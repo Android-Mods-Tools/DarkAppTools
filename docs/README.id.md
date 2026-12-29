@@ -36,7 +36,7 @@ Modul menyesuaikan latar belakang, teks, ikon monokrom, serta ikon UI bawaan yan
 
 | Aplikasi | Versi terverifikasi | Penyesuaian utama |
 | --- | --- | --- |
-| Sesame | 3.0.266 (versionCode 906, 951, 956) | Kolom pencarian, bilah sistem atas dan bawah, serta layar pembuka. Di WebView, bilah status dan latar belakang jendela hingga tepi layar diselaraskan dengan latar halaman. |
+| Sesame | 3.0.266 (versionCode 906, 951, 956, 978) | Kolom pencarian, bilah sistem atas dan bawah, serta layar pembuka. Di WebView, bilah status dan latar belakang jendela hingga tepi layar diselaraskan dengan latar halaman. |
 | povo | 1.71.0-JP, 1.72.0-JP | Latar belakang profil dibuat tidak transparan agar setiap item, panah putih, serta ikon edit alamat dan metode pembayaran lebih mudah dilihat. Pada daftar notifikasi, baris yang muncul saat digulir diwarnai ulang sebelum ditampilkan. |
 | UgreenConnect | 1.6.0.6 (69), 1.7.0.9 (78) | Daftar perangkat, output port pengisi daya, Halaman Saya, serta layar bahasa, manajemen izin, privasi, masukan, dan info aplikasi yang dibuka dari Halaman Saya. |
 

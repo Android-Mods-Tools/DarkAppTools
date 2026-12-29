@@ -36,7 +36,7 @@ Modül; arka planları, metinleri, tek renkli simgeleri ve doğrulanmış yerle�
 
 | Uygulama | Doğrulanan sürümler | Başlıca uyarlamalar |
 | --- | --- | --- |
-| Sesame | 3.0.266 (versionCode 906, 951, 956) | Arama alanı, üst ve alt sistem çubukları, açılış ekranı. WebView’da durum çubuğu ve uçtan uca pencere arka planı sayfa arka planıyla eşleştirilir. |
+| Sesame | 3.0.266 (versionCode 906, 951, 956, 978) | Arama alanı, üst ve alt sistem çubukları, açılış ekranı. WebView’da durum çubuğu ve uçtan uca pencere arka planı sayfa arka planıyla eşleştirilir. |
 | povo | 1.71.0-JP, 1.72.0-JP | Opak profil arka planı sayesinde öğeler, beyaz oklar ile adres ve ödeme düzenleme simgeleri daha okunaklı olur. Bildirim listesinde kaydırma sırasında yeni beliren satırlar görüntülenmeden önce yeniden renklendirilir. |
 | UgreenConnect | 1.6.0.6 (69), 1.7.0.9 (78) | Cihaz listesi, şarj cihazı bağlantı noktası çıkışı, Sayfam (My Page) ve buradan açılan dil, izin yönetimi, gizlilik, geri bildirim ve uygulama bilgileri ekranları. |
 

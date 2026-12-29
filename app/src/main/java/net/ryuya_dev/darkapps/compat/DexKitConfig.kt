@@ -2,7 +2,7 @@ package net.ryuya_dev.darkapps.compat
 
 internal object DexKitConfig {
     /** キャッシュ世代スキーマ番号。構造や解決契約の変更時に更新する。 */
-    const val SCHEMA = 6
+    const val SCHEMA = 7
     const val MODULE_ID = "net.ryuya_dev.darkapps"
     val MODULE_VERSION
         get() = net.ryuya_dev.darkapps.BuildConfig.VERSION_CODE
@@ -19,7 +19,7 @@ internal object DexKitConfig {
         )
     val KNOWN_VERSIONS =
         mapOf(
-            "co.candyhouse.sesame2" to setOf(906L, 951L, 956L),
+            "co.candyhouse.sesame2" to setOf(906L, 951L, 956L, 978L),
             "com.kddi.kdla.jp" to setOf(864L),
             "com.ugreen.aiot.connect" to setOf(69L),
         )

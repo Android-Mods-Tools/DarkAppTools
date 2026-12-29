@@ -36,7 +36,7 @@ El módulo adapta fondos, texto, iconos monocromos e iconos de interfaz integrad
 
 | Aplicación | Versiones verificadas | Ajustes principales |
 | --- | --- | --- |
-| Sesame | 3.0.266 (versionCode 906, 951, 956) | Campo de búsqueda, barras del sistema superior e inferior y pantalla de inicio. En WebView, la barra de estado y el fondo de la ventana de borde a borde coinciden con el fondo de la página. |
+| Sesame | 3.0.266 (versionCode 906, 951, 956, 978) | Campo de búsqueda, barras del sistema superior e inferior y pantalla de inicio. En WebView, la barra de estado y el fondo de la ventana de borde a borde coinciden con el fondo de la página. |
 | povo | 1.71.0-JP, 1.72.0-JP | El fondo opaco del perfil hace más legibles los elementos, las flechas blancas y los iconos de edición de dirección y pago. En la lista de notificaciones, las nuevas filas se recolorean antes de aparecer al desplazarse. |
 | UgreenConnect | 1.6.0.6 (69), 1.7.0.9 (78) | Lista de dispositivos, salida de puertos del cargador, Mi página y las pantallas de idioma, gestión de permisos, privacidad, comentarios e información de la aplicación que se abren desde ella. |
 
