@@ -100,3 +100,9 @@ Setiap rilis di GitHub menyertakan APK rilis bertanda tangan, ZIP kode sumber un
 - **Pustaka JNI** disimpan tanpa kompresi agar dapat dimuat langsung dari APK. DexKit terlebih dahulu mencoba pemuat standar (`System.loadLibrary`), lalu `nativeLibraryDir` milik modul, dan terakhir `lib/<abi>/libdexkit.so` di dalam APK.
 
 [Arsitektur dan catatan pengujian (bahasa Jepang)](development.md) · [Lingkungan build](build-environment.md) · [Prosedur rilis (bahasa Jepang)](releasing.md)
+
+## Dukung pengembangan
+
+Jika proyek ini bermanfaat bagi Anda, Anda bisa mendukung pengembangannya melalui [GitHub Sponsors](https://github.com/sponsors/ryuya0124).
+
+[![Dukung pengembangan](https://img.shields.io/badge/Sponsor-EA4AAA?style=for-the-badge&logo=githubsponsors&logoColor=white)](https://github.com/sponsors/ryuya0124)

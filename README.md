@@ -100,3 +100,9 @@ GitHub Releases の配布物は、署名済み release APK、対応コミット�
 - **JNI ライブラリ**は APK から直接読み込めるよう非圧縮で格納します。DexKit は標準の読み込み（`System.loadLibrary`）、モジュールの `nativeLibraryDir`、APK 内の `lib/<abi>/libdexkit.so` の順に読み込みを試みます。
 
 [開発者向けの構成と試験記録](docs/development.md) · [ビルド環境](docs/build-environment.md) · [配布手順](docs/releasing.md)
+
+## 開発を応援する
+
+このプロジェクトが役に立ったら、[GitHub Sponsors](https://github.com/sponsors/ryuya0124) で開発を応援していただけるとうれしいです。
+
+[![開発を応援する](https://img.shields.io/badge/Sponsor-EA4AAA?style=for-the-badge&logo=githubsponsors&logoColor=white)](https://github.com/sponsors/ryuya0124)

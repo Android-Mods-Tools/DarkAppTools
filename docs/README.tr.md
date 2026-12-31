@@ -100,3 +100,9 @@ GitHub üzerindeki her sürüm; imzalı sürüm APK’sını, ilgili commit içi
 - **JNI kitaplıkları**, APK’dan doğrudan yüklenebilmeleri için sıkıştırılmadan saklanır. DexKit sırasıyla standart yükleyiciyi (`System.loadLibrary`), modülün `nativeLibraryDir` dizinini ve son olarak APK içindeki `lib/<abi>/libdexkit.so` dosyasını dener.
 
 [Mimari ve doğrulama kayıtları (Japonca)](development.md) · [Derleme ortamı](build-environment.md) · [Yayınlama prosedürleri (Japonca)](releasing.md)
+
+## Geliştirmeye destek olun
+
+Bu projeyi yararlı bulduysanız çalışmalarıma [GitHub Sponsors](https://github.com/sponsors/ryuya0124) üzerinden destek olabilirsiniz.
+
+[![Geliştirmeye destek olun](https://img.shields.io/badge/Sponsor-EA4AAA?style=for-the-badge&logo=githubsponsors&logoColor=white)](https://github.com/sponsors/ryuya0124)

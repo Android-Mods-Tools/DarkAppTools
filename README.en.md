@@ -100,3 +100,9 @@ Each release on GitHub includes the signed release APK, a source ZIP for the cor
 - **JNI libraries** are stored uncompressed for direct loading from the APK. DexKit first tries the standard loader (`System.loadLibrary`), then the module’s `nativeLibraryDir`, and finally `lib/<abi>/libdexkit.so` inside the APK.
 
 [Architecture and validation (Japanese)](docs/development.md) · [Build environment](docs/build-environment.md) · [Release procedures (Japanese)](docs/releasing.md)
+
+## Support development
+
+If this project helps you, consider supporting my work on [GitHub Sponsors](https://github.com/sponsors/ryuya0124).
+
+[![Support development](https://img.shields.io/badge/Sponsor-EA4AAA?style=for-the-badge&logo=githubsponsors&logoColor=white)](https://github.com/sponsors/ryuya0124)

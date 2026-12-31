@@ -100,3 +100,9 @@ GitHub Releases 배포 파일에는 서명된 릴리스 APK, 해당 커밋의 �
 - **JNI 라이브러리**는 APK에서 직접 불러올 수 있도록 비압축 상태로 저장됩니다. DexKit은 표준 로더(`System.loadLibrary`), 모듈의 `nativeLibraryDir`, APK 내부의 `lib/<abi>/libdexkit.so` 순으로 로드를 시도합니다.
 
 [아키텍처 및 검증 기록(일본어)](development.md) · [빌드 환경](build-environment.md) · [배포 절차(일본어)](releasing.md)
+
+## 개발 후원하기
+
+이 프로젝트가 도움이 되었다면 [GitHub Sponsors](https://github.com/sponsors/ryuya0124)를 통해 개발을 후원해 주세요.
+
+[![개발 후원하기](https://img.shields.io/badge/Sponsor-EA4AAA?style=for-the-badge&logo=githubsponsors&logoColor=white)](https://github.com/sponsors/ryuya0124)

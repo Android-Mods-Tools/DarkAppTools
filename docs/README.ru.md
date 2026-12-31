@@ -100,3 +100,9 @@ Android отображает **экран запуска UgreenConnect** ещё 
 - **JNI-библиотеки** хранятся без сжатия для прямой загрузки из APK. DexKit пробует загрузить библиотеку по порядку: через стандартный загрузчик (`System.loadLibrary`), из `nativeLibraryDir` модуля и напрямую из `lib/<abi>/libdexkit.so` внутри APK.
 
 [Архитектура и отчёты о тестировании (на японском)](development.md) · [Среда сборки](build-environment.md) · [Процедура релиза (на японском)](releasing.md)
+
+## Поддержать разработку
+
+Если этот проект вам полезен, вы можете поддержать мою работу через [GitHub Sponsors](https://github.com/sponsors/ryuya0124).
+
+[![Поддержать разработку](https://img.shields.io/badge/Sponsor-EA4AAA?style=for-the-badge&logo=githubsponsors&logoColor=white)](https://github.com/sponsors/ryuya0124)

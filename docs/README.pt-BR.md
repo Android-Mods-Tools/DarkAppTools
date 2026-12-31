@@ -100,3 +100,9 @@ Cada lançamento no GitHub inclui o APK de lançamento assinado, um ZIP com o c�
 - **Bibliotecas JNI** são armazenadas sem compressão para carregamento direto a partir do APK. O DexKit tenta primeiro o carregador padrão (`System.loadLibrary`), depois o `nativeLibraryDir` do módulo e, por fim, `lib/<abi>/libdexkit.so` dentro do APK.
 
 [Arquitetura e registros de validação (em japonês)](development.md) · [Ambiente de build](build-environment.md) · [Procedimentos de lançamento (em japonês)](releasing.md)
+
+## Apoie o desenvolvimento
+
+Se este projeto é útil para você, considere apoiar meu trabalho pelo [GitHub Sponsors](https://github.com/sponsors/ryuya0124).
+
+[![Apoie o desenvolvimento](https://img.shields.io/badge/Sponsor-EA4AAA?style=for-the-badge&logo=githubsponsors&logoColor=white)](https://github.com/sponsors/ryuya0124)

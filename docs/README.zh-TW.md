@@ -100,3 +100,9 @@ GitHub Releases 發行內容包含已簽章正式版 APK、對應提交的原始
 - **JNI 函式庫**以未壓縮方式封裝，以便直接從 APK 載入。DexKit 會依序嘗試標準載入方式（`System.loadLibrary`）、模組的 `nativeLibraryDir`，以及 APK 內的 `lib/<abi>/libdexkit.so`。
 
 [開發者架構與測試紀錄（日文）](development.md) · [建置環境](build-environment.md) · [發行流程（日文）](releasing.md)
+
+## 支持開發
+
+如果這個專案對你有幫助，歡迎透過 [GitHub Sponsors](https://github.com/sponsors/ryuya0124) 支持我的開發工作。
+
+[![支持開發](https://img.shields.io/badge/Sponsor-EA4AAA?style=for-the-badge&logo=githubsponsors&logoColor=white)](https://github.com/sponsors/ryuya0124)
